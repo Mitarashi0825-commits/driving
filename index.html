@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tokyo Real Drive - Shinjuku Real Map</title>
+<title>Tokyo Real Drive - Shinjuku Night</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
-body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#040812;font-family:sans-serif}
+body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#03060f;font-family:sans-serif}
 #c{position:fixed;inset:0}
 #hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;z-index:10;max-width:240px}
 #spd{font-size:22px;font-weight:bold;color:#00e5ff}
@@ -22,7 +22,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="ms">新宿実測マップ 構築中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="ms">新宿リアル夜景 生成中...</div></div>
 <div class="top"><button class="tb" id="lb">💡 LIGHT: ON</button><button class="tb" id="vb">📷 VIEW: 後方</button></div>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
@@ -34,48 +34,51 @@ const cdn=['https:/','/esm.sh','/three@0.174.0'].join('');
 const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x050a18);scene.fog=new THREE.FogExp2(0x050a18,0.0011);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x040814);scene.fog=new THREE.FogExp2(0x040814,0.0011);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,4500);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
 document.getElementById('c').appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0x94a3b8,1.8));
-const dl=new THREE.DirectionalLight(0xe2e8f0,1.6);dl.position.set(200,500,200);scene.add(dl);
-const gnd=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),new THREE.MeshStandardMaterial({color:0x0f1522,roughness:0.9}));
+scene.add(new THREE.AmbientLight(0x8ea4c8,1.7));
+const dl=new THREE.DirectionalLight(0xdbeafe,1.5);dl.position.set(200,500,200);scene.add(dl);
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),new THREE.MeshStandardMaterial({color:0x0c111d,roughness:0.85}));
 gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
 const wheels=[],fronts=[],bldgBoxes=[],beacons=[];let steerWheel=null,lightOn=true,vm=0;
 const vNames=['📷 VIEW: 後方','📷 VIEW: ボンネット','📷 VIEW: 車内'];
 
-// プロシージャル高精細テクスチャ（アスファルト道路・ビル窓明かり）
-function mkTex(w,h,fn){
+// 4種類の高精細ビル＆アスファルト・歩道・横断歩道テクスチャ生成
+function mkTex(w,h,fn,rx=1,ry=1){
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);
-  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
+  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 const roadTex=mkTex(256,256,(g,w,h)=>{
-  g.fillStyle='#1d2330';g.fillRect(0,0,w,h);
-  for(let i=0;i<3000;i++){g.fillStyle=Math.random()>.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.15)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
-  g.fillStyle='rgba(0,0,0,.2)';g.fillRect(52,0,34,h);g.fillRect(170,0,34,h);
+  g.fillStyle='#191f2b';g.fillRect(0,0,w,h);
+  for(let i=0;i<3500;i++){g.fillStyle=Math.random()>.5?'rgba(255,255,255,.045)':'rgba(0,0,0,.18)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(52,0,34,h);g.fillRect(170,0,34,h);
   g.fillStyle='#f8fafc';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
-  g.fillStyle='#facc15';g.fillRect(w/2-2,20,4,90);
+  g.fillStyle='#facc15';g.fillRect(w/2-2,18,4,92);
 });
-const winTex=mkTex(256,512,(g,w,h)=>{
-  g.fillStyle='#090e1a';g.fillRect(0,0,w,h);
-  for(let y=8;y<h-8;y+=16)for(let x=8;x<w-8;x+=14){
-    const r=Math.random();if(r>0.35){g.fillStyle=r>0.82?'#fef08a':r>0.62?'#bae6fd':'#64748b';g.fillRect(x,y,9,10);}
-  }
-});
-winTex.repeat.set(0.06,0.06);
+const bldgMats=[
+  // 0: 超高層ガラスカーテンウォール（都庁・副都心ビル風）
+  (()=>{const t=mkTex(256,512,(g,w,h)=>{g.fillStyle='#08101e';g.fillRect(0,0,w,h);for(let y=6;y<h;y+=14){g.fillStyle='#1e293b';g.fillRect(0,y,w,2);for(let x=6;x<w;x+=12){const r=Math.random();if(r>0.3){g.fillStyle=r>0.8?'#e0f2fe':r>0.55?'#7dd3fc':'#334155';g.fillRect(x,y+3,8,9);}}}},0.05,0.05);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.65,roughness:0.2,metalness:0.5});})(),
+  // 1: 暖色系オフィスビル
+  (()=>{const t=mkTex(256,512,(g,w,h)=>{g.fillStyle='#11131a';g.fillRect(0,0,w,h);for(let y=10;y<h;y+=20)for(let x=10;x<w;x+=18){const r=Math.random();if(r>0.32){g.fillStyle=r>0.75?'#fef08a':r>0.5?'#fde047':'#52525b';g.fillRect(x,y,12,11);}}},0.055,0.055);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.6,roughness:0.4});})(),
+  // 2: 新宿西口・歌舞伎町風ネオン看板付き商業ビル
+  (()=>{const t=mkTex(256,512,(g,w,h)=>{g.fillStyle='#0d0b14';g.fillRect(0,0,w,h);const cols=['#ff2a85','#00e5ff','#ff9e00','#a855f7','#22c55e'];for(let y=12;y<h;y+=28){g.fillStyle=cols[Math.floor(Math.random()*cols.length)];g.fillRect(14,y,w-28,14);g.fillStyle='#ffffff';g.fillRect(24,y+4,w-48,5);}},0.06,0.06);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.85,roughness:0.35});})()
+];
 
-const bldgMat=new THREE.MeshStandardMaterial({map:winTex,emissiveMap:winTex,emissive:0xffffff,emissiveIntensity:0.55,roughness:0.35});
+const walkMat=new THREE.MeshStandardMaterial({color:0x334155,roughness:0.8});
+const crossMat=new THREE.MeshBasicMaterial({color:0xe2e8f0});
 const poleMat=new THREE.MeshStandardMaterial({color:0x475569,metalness:0.6});
 const lampMat=new THREE.MeshBasicMaterial({color:0xffb74d});
 const hwyWallMat=new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.7});
 const beaconMat=new THREE.MeshBasicMaterial({color:0xff1744});
+const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.MeshBasicMaterial({color:0x00e676});
 
-// 新宿西口（東京都庁前: 35.6896, 139.6921）の本物の道路・首都高4号線・実在ビル群を構築
+// 新宿西口（東京都庁前: 35.6896, 139.6921）の実測道路・歩道・信号・首都高4号線・実在ビル群を構築
 (async()=>{
   const lat0=35.6896,lon0=139.6921;
   const toXZ=(la,lo)=>[(lo-lon0)*111320*Math.cos(lat0*Math.PI/180),-(la-lat0)*110540];
@@ -97,55 +100,49 @@ const beaconMat=new THREE.MeshBasicMaterial({color:0xff1744});
     if(e.tags&&e.tags.highway){
       roadCnt++;
       const hw=e.tags.highway,isHwy=(hw==='motorway'||hw==='motorway_link');
-      const w=(hw==='trunk'||hw==='primary')?17:isHwy?13:hw==='secondary'?12:7.5;
-      const y=isHwy?7.5:0.02;
+      const isMain=(hw==='trunk'||hw==='primary');
+      const w=isMain?17:isHwy?13:hw==='secondary'?12:7.5;
+      const y=isHwy?7.5:0.03;
       for(let i=0;i<pts.length-1;i++){
         const [x1,z1]=pts[i],[x2,z2]=pts[i+1];
         const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<0.8)continue;
         const ang=Math.atan2(dx,dz),mx=(x1+x2)/2,mz=(z1+z2)/2;
         const tex=roadTex.clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/12));
-        const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.8),new THREE.MeshStandardMaterial({map:tex,roughness:0.65}));
+        const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.8),new THREE.MeshStandardMaterial({map:tex,roughness:0.35,metalness:0.25}));
         seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
 
-        // 首都高4号線（高架）の側壁と橋脚
+        // 幹線道路の両脇に一段高い歩道＋交差点に横断歩道と信号機
+        if(isMain&&len>10){
+          const sw=new THREE.Mesh(new THREE.BoxGeometry(w+5.4,0.16,len),walkMat);
+          sw.rotation.y=ang;sw.position.set(mx,0.07,mz);scene.add(sw);
+          if(len>26){
+            const cw=new THREE.Mesh(new THREE.PlaneGeometry(w-1.5,3.2),crossMat);
+            cw.rotation.set(-Math.PI/2,0,ang);cw.position.set(x1+dx*0.1,0.05,z1+dz*0.1);scene.add(cw);
+            const nx=Math.cos(ang)*(w/2+0.8),nz=-Math.sin(ang)*(w/2+0.8);
+            const sp=new THREE.Mesh(new THREE.BoxGeometry(0.18,5.2,0.18),poleMat);sp.position.set(x1+nx,2.6,z1+nz);
+            const sb=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.45,0.35),poleMat);sb.position.set(x1+nx*0.85,5.0,z1+nz*0.85);sb.rotation.y=ang;
+            const sl=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,8),propIdx%2===0?sigRed:sigBlu);sl.position.set(x1+nx*0.85,5.0,z1+nz*0.85);
+            scene.add(sp,sb,sl);
+          }
+        }
         if(isHwy){
           const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyWallMat);
           side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
-          if(propIdx++%3===0){
-            const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyWallMat);
-            pier.position.set(mx,y/2,mz);scene.add(pier);
-          }
+          if(propIdx++%3===0){const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyWallMat);pier.position.set(mx,y/2,mz);scene.add(pier);}
         }
-        // 幹線道路沿いの街灯
-        if((hw==='trunk'||hw==='primary')&&len>18&&propIdx++%2===0){
-          const nx=Math.cos(ang)*(w/2+0.6),nz=-Math.sin(ang)*(w/2+0.6);
-          const pole=new THREE.Mesh(new THREE.BoxGeometry(0.18,6.2,0.18),poleMat);pole.position.set(mx+nx,3.1,mz+nz);
-          const arm=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.18,0.32),lampMat);arm.position.set(mx+nx*0.82,6.2,mz+nz*0.82);arm.rotation.y=ang;
+        if(isMain&&len>18&&propIdx++%2===0){
+          const nx=Math.cos(ang)*(w/2+0.7),nz=-Math.sin(ang)*(w/2+0.7);
+          const pole=new THREE.Mesh(new THREE.BoxGeometry(0.18,6.4,0.18),poleMat);pole.position.set(mx+nx,3.2,mz+nz);
+          const arm=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.18,0.32),lampMat);arm.position.set(mx+nx*0.82,6.4,mz+nz*0.82);arm.rotation.y=ang;
           scene.add(pole,arm);
         }
-        if(!placed&&(hw==='primary'||hw==='trunk')&&len>28){
-          car.position.set(mx,0,mz);placed=true;
-        }
+        if(!placed&&isMain&&len>28){car.position.set(mx,0,mz);placed=true;}
       }
     }else if(e.tags&&e.tags.building&&pts.length>=3){
       bldgCnt++;
       const shp=new THREE.Shape();shp.moveTo(pts[0][0],-pts[0][1]);
       for(let i=1;i<pts.length;i++)shp.lineTo(pts[i][0],-pts[i][1]);
       const lv=parseFloat(e.tags['building:levels'])||0;
-      const ht=parseFloat(e.tags.height)||(lv>0?lv*3.8:16+Math.abs(Math.sin(bldgCnt))*48);
-      const geo=new THREE.ExtrudeGeometry(shp,{depth:ht,bevelEnabled:false});geo.rotateX(-Math.PI/2);
-      const bm=new THREE.Mesh(geo,bldgMat);scene.add(bm);
-      const box=new THREE.Box3().setFromObject(bm);bldgBoxes.push(box);
-      // 80m以上の超高層ビル屋上に赤い航空障害灯を設置
-      if(ht>80){
-        const bc=new THREE.Mesh(new THREE.SphereGeometry(0.9,8,8),beaconMat);
-        bc.position.set((box.min.x+box.max.x)/2,ht+1.2,(box.min.z+box.max.z)/2);
-        scene.add(bc);beacons.push(bc);
-      }
-    }
-  });
-  ms.textContent=`新宿実道路 ${roadCnt}本 / 実ビル ${bldgCnt}棟`;
-})();
 const spL=new THREE.SpotLight(0xe0f2fe,95,120,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,28);
 const spR=new THREE.SpotLight(0xe0f2fe,95,120,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,28);
 body.add(spL,spL.target,spR,spR.target);
