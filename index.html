@@ -68,7 +68,7 @@ const roadTex=mkTex(256,256,(g,w,h)=>{
   g.fillStyle='#1b212e';g.fillRect(0,0,w,h);g.fillStyle='#f8fafc';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
   g.fillStyle='#facc15';g.fillRect(w/2-2,18,4,92);
 },1,1);
-const tGlass=mkTex(256,512,(g,w,h)=>{g.fillStyle='#091224';g.fillRect(0,0,w,h);for(let y=6;y<h;y+=14)for(let x=6;x<w;x+=12){const r=Math.random();if(r>0.28){g.fillStyle=r>0.8?'#e0f2fe':r>0.55?'#7dd3fc':'#334155';g.fillRect(x,y+3,8,9);}}},0.05,0.05);
+const tGlass=mkTex(256,512,(g,w,h)=>{g.fillStyle='#091224';g.fillRect(0,0,w,h);for(let y=6;y<h;y+=14){g.fillStyle='#1e293b';g.fillRect(0,y,w,2);for(let x=6;x<w;x+=12){const r=Math.random();if(r>0.28){g.fillStyle=r>0.8?'#e0f2fe':r>0.55?'#7dd3fc':'#334155';g.fillRect(x,y+3,8,9);}}}},0.05,0.05);
 const tOffice=mkTex(256,512,(g,w,h)=>{g.fillStyle='#12151f';g.fillRect(0,0,w,h);for(let y=10;y<h;y+=20)for(let x=10;x<w;x+=18){const r=Math.random();if(r>0.3){g.fillStyle=r>0.75?'#fef08a':r>0.5?'#fde047':'#52525b';g.fillRect(x,y,12,11);}}},0.055,0.055);
 const tNeon=mkTex(256,512,(g,w,h)=>{g.fillStyle='#0f0c18';g.fillRect(0,0,w,h);for(let y=12;y<h;y+=28){g.fillStyle=y%56===12?'#ff2a85':'#00e5ff';g.fillRect(14,y,w-28,14);g.fillStyle='#ffffff';g.fillRect(24,y+4,w-48,5);}},0.06,0.06);
 
@@ -119,12 +119,11 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
                 const cw=new THREE.Mesh(new THREE.PlaneGeometry(w-1.5,3.2),crossMat);cw.rotation.set(-Math.PI/2,0,ang);cw.position.set(prev.x+dx*0.1,0.05,prev.z+dz*0.1);scene.add(cw);
                 const nx=Math.cos(ang)*(w/2+0.8),nz=-Math.sin(ang)*(w/2+0.8);
                 const sp=new THREE.Mesh(new THREE.BoxGeometry(0.18,5.2,0.18),poleMat);sp.position.set(prev.x+nx,2.6,prev.z+nz);
-                const sl=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,8),propIdx%2===0?sigRed:sigBlu);sl.position.set(prev.x+nx*0.85,5.0,prev.z+nz*0.85);scene.add(sp,sl);
+                const sb=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.45,0.35),poleMat);sb.position.set(prev.x+nx*0.85,5.0,prev.z+nz*0.85);sb.rotation.y=ang;
+                const sl=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,8),propIdx%2===0?sigRed:sigBlu);sl.position.set(prev.x+nx*0.85,5.0,prev.z+nz*0.85);scene.add(sp,sb,sl);
               }
             }
             if(isHwy){
-              const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyWallMat);side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
-              if(propIdx++%3===0){const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyWallMat);pier.position.set(mx,y/2,mz);scene.add(pier);}
 </script>
 </body>
 </html>
