@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tokyo Real Drive</title>
+<title>Tokyo Real Drive - Shinjuku</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070d1f;font-family:sans-serif}
@@ -22,7 +22,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">起動中...</div><div id="ms">PLATEAU新宿 読込中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">起動中...</div><div id="ms">新宿ビル群 読込中...</div></div>
 <div class="top"><button class="tb" id="lb">💡 LIGHT: ON</button><button class="tb" id="vb">📷 VIEW: 後方</button></div>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
@@ -34,17 +34,17 @@ const cdn=['https:/','/esm.sh','/three@0.174.0'].join('');
 const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a1530);scene.fog=new THREE.FogExp2(0x0a1530,0.00035);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,15000);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1736);scene.fog=new THREE.FogExp2(0x0b1736,0.00025);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,20000);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.getElementById('c').appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0xdbeafe,2.5));
-const dl=new THREE.DirectionalLight(0xffffff,2.6);dl.position.set(200,500,200);scene.add(dl);
-const gnd=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000),new THREE.MeshStandardMaterial({color:0x162033}));gnd.rotation.x=-Math.PI/2;scene.add(gnd);
+scene.add(new THREE.AmbientLight(0xe2e8f0,2.6));
+const dl=new THREE.DirectionalLight(0xffffff,2.8);dl.position.set(250,600,250);scene.add(dl);
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(40000,40000),new THREE.MeshStandardMaterial({color:0x1a2436,roughness:0.85}));gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
-const wheels=[],fronts=[];let steerWheel=null,lightOn=true,vm=0,tr=null,snapped=false;
+const wheels=[],fronts=[];let steerWheel=null,lightOn=true,vm=0,tr=null,groundSet=false;
 const vNames=['📷 VIEW: 後方','📷 VIEW: ボンネット','📷 VIEW: 車内'];
 
 (async()=>{
@@ -52,24 +52,43 @@ const vNames=['📷 VIEW: 後方','📷 VIEW: ボンネット','📷 VIEW: 車�
     const {TilesRenderer}=await import(['https:/','/esm.sh','/3d-tiles-renderer@0.4.7?deps=three@0.174.0'].join(''));
     const pUrl=['https:/','/plateau.geospatial.jp','/main/data/3d-tiles/bldg/13100_tokyo/13104_shinjuku-ku/low_resolution/tileset.json'].join('');
     const tg=new THREE.Group();scene.add(tg);
-    tr=new TilesRenderer(pUrl);tr.errorTarget=12;tr.setCamera(camera);tr.setResolutionFromRenderer(camera,renderer);tg.add(tr.group);
+    tr=new TilesRenderer(pUrl);
+    tr.errorTarget=3;
+    tr.maxDepth=25;
+    tr.setCamera(camera);
+    tr.setResolutionFromRenderer(camera,renderer);
+    tg.add(tr.group);
+
+    // 東京都庁前・新宿副都心（北緯35.6896, 東経139.6921）を原点(0,0,0)に配置
     const lat=THREE.MathUtils.degToRad(35.6896),lon=THREE.MathUtils.degToRad(139.6921);
     const up=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)).normalize();
     const east=new THREE.Vector3(-Math.sin(lon),Math.cos(lon),0).normalize();
     const south=new THREE.Vector3().crossVectors(east,up).normalize();
     tg.applyMatrix4(new THREE.Matrix4().makeBasis(east,up,south).setPosition(up.clone().multiplyScalar(6378137)).invert());
+
     let cnt=0;
+    const bMat=new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:0.4,metalness:0.25});
+    const eMat=new THREE.LineBasicMaterial({color:0x38bdf8,transparent:true,opacity:0.45});
     tr.addEventListener('load-model',({scene:ts})=>{
-      cnt++;ts.traverse(c=>{if(c.isMesh)c.material=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:0.45});});
-      if(!snapped){
-        tg.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(ts);
-        if(!b.isEmpty()&&(b.max.y-b.min.y)>4){const c=b.getCenter(new THREE.Vector3());tg.position.y-=b.min.y;car.position.set(c.x+24,0,c.z);snapped=true;}
+      cnt++;
+      ts.traverse(c=>{
+        if(c.isMesh){
+          c.material=bMat;
+          c.add(new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry,25),eMat));
+        }
+      });
+      if(!groundSet){
+        tg.updateMatrixWorld(true);
+        const b=new THREE.Box3().setFromObject(ts);
+        if(!b.isEmpty()&&(b.max.y-b.min.y)>10){
+          tg.position.y-=b.min.y;
+          groundSet=true;
+        }
       }
-      ms.textContent=`PLATEAU新宿 (${cnt}区画)`;
+      ms.textContent=`PLATEAU新宿 (${cnt}区画表示中)`;
     });
   }catch(e){ms.textContent='街ERR:'+e.message;}
 })();
-
 const spL=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,24);
 const spR=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,24);
 body.add(spL,spL.target,spR,spR.target);
@@ -154,6 +173,7 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
   spd.textContent=`${Math.abs(Math.round(v*3.6))} km/h`;
   camera.updateMatrixWorld();if(tr)tr.update();renderer.render(scene,camera);
 })();
+onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(tr)tr.setResolutionFromRenderer(camera,renderer);};
 </script>
 </body>
 </html>
