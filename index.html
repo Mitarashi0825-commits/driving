@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tokyo Real Drive - Shinjuku</title>
+<title>Tokyo Real Drive - Shuto Expressway C1</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
-body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070d1f;font-family:sans-serif}
+body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#050a18;font-family:sans-serif}
 #c{position:fixed;inset:0}
-#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;z-index:10;max-width:240px}
+#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;z-index:10;max-width:230px}
 #spd{font-size:22px;font-weight:bold;color:#00e5ff}
 .top{position:fixed;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:20}
 .tb{background:rgba(0,229,255,.25);border:2px solid #00e5ff;color:#fff;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:bold}
@@ -22,7 +22,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">起動中...</div><div id="ms">PLATEAU新宿 読込中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="ms">首都高 C1 / ベイサイド</div></div>
 <div class="top"><button class="tb" id="lb">💡 LIGHT: ON</button><button class="tb" id="vb">📷 VIEW: 後方</button></div>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
@@ -34,65 +34,83 @@ const cdn=['https:/','/esm.sh','/three@0.174.0'].join('');
 const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1736);scene.fog=new THREE.FogExp2(0x0b1736,0.00025);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,50000);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x060d1f);scene.fog=new THREE.FogExp2(0x060d1f,0.0014);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,3500);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.getElementById('c').appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0xe2e8f0,2.6));
-const dl=new THREE.DirectionalLight(0xffffff,2.8);dl.position.set(250,600,250);scene.add(dl);
-const gnd=new THREE.Mesh(new THREE.PlaneGeometry(50000,50000),new THREE.MeshStandardMaterial({color:0x1a2436,roughness:0.85}));gnd.rotation.x=-Math.PI/2;scene.add(gnd);
+scene.add(new THREE.AmbientLight(0x94a3b8,1.8));
+const dl=new THREE.DirectionalLight(0xdbeafe,1.6);dl.position.set(200,500,200);scene.add(dl);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:0x040b18,roughness:0.3,metalness:0.6}));
+sea.rotation.x=-Math.PI/2;sea.position.y=-14;scene.add(sea);
 
+// 首都高 C1＆ベイサイド周回コース生成
+const curve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,420),new THREE.Vector3(140,0,760),
+  new THREE.Vector3(460,0,920),new THREE.Vector3(860,0,840),new THREE.Vector3(1120,0,520),
+  new THREE.Vector3(1060,0,120),new THREE.Vector3(820,0,-220),new THREE.Vector3(920,0,-580),
+  new THREE.Vector3(680,0,-920),new THREE.Vector3(260,0,-980),new THREE.Vector3(-120,0,-760),
+  new THREE.Vector3(-160,0,-380)
+],true);
+
+const segs=420,roadW=14,wallH=1.15;
+const rPos=[],rIdx=[],wPos=[],wIdx=[];
+for(let i=0;i<=segs;i++){
+  const t=i/segs,pt=curve.getPointAt(t),tan=curve.getTangentAt(t).normalize();
+  const right=new THREE.Vector3(-tan.z,0,tan.x);
+  const pL=pt.clone().addScaledVector(right,-roadW/2),pR=pt.clone().addScaledVector(right,roadW/2);
+  rPos.push(pL.x,0,pL.z,pR.x,0,pR.z);
+  wPos.push(pL.x,0,pL.z,pL.x,wallH,pL.z,pR.x,0,pR.z,pR.x,wallH,pR.z);
+  if(i<segs){
+    const a=i*2,b=a+1,c=a+2,d=a+3;rIdx.push(a,b,c,b,d,c);
+    const wa=i*4,wb=wa+1,wc=wa+2,wd=wa+3,we=wa+4,wf=wa+5,wg=wa+6,wh=wa+7;
+    wIdx.push(wa,wb,we,wb,wf,we,wc,wg,wd,wd,wg,wh);
+  }
+}
+const rGeo=new THREE.BufferGeometry();rGeo.setAttribute('position',new THREE.Float32BufferAttribute(rPos,3));rGeo.setIndex(rIdx);rGeo.computeVertexNormals();
+scene.add(new THREE.Mesh(rGeo,new THREE.MeshStandardMaterial({color:0x1e2533,roughness:0.75})));
+const wGeo=new THREE.BufferGeometry();wGeo.setAttribute('position',new THREE.Float32BufferAttribute(wPos,3));wGeo.setIndex(wIdx);wGeo.computeVertexNormals();
+scene.add(new THREE.Mesh(wGeo,new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.6,side:THREE.DoubleSide})));
+
+// 車線白線・黄色路肩線・首都高オレンジ街灯・沿道ビル群
+const lineM=new THREE.MeshBasicMaterial({color:0xf8fafc}),yelM=new THREE.MeshBasicMaterial({color:0xfacc15});
+const poleM=new THREE.MeshStandardMaterial({color:0x475569}),lampM=new THREE.MeshBasicMaterial({color:0xff9e2c});
+const bldgM=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:0.4,metalness:0.4}),winM=new THREE.MeshBasicMaterial({color:0xfef08a});
+for(let i=0;i<segs;i++){
+  const t=i/segs,pt=curve.getPointAt(t),tan=curve.getTangentAt(t).normalize(),ang=Math.atan2(tan.x,tan.z);
+  const right=new THREE.Vector3(-tan.z,0,tan.x);
+  if(i%2===0){
+    const dash=new THREE.Mesh(new THREE.PlaneGeometry(0.22,5.2),lineM);dash.rotation.set(-Math.PI/2,0,ang);dash.position.set(pt.x,0.03,pt.z);scene.add(dash);
+  }
+  [-roadW/2+0.45,roadW/2-0.45].forEach(off=>{
+    const ep=pt.clone().addScaledVector(right,off);
+    const yl=new THREE.Mesh(new THREE.PlaneGeometry(0.18,9.5),yelM);yl.rotation.set(-Math.PI/2,0,ang);yl.position.set(ep.x,0.03,ep.z);scene.add(yl);
+  });
+  if(i%8===0){
+    const lp=pt.clone().addScaledVector(right,roadW/2+0.3);
+    const pole=new THREE.Mesh(new THREE.BoxGeometry(0.2,6.5,0.2),poleM);pole.position.set(lp.x,3.25,lp.z);
+    const head=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.25,0.4),lampM);head.position.set(lp.x-right.x*0.8,6.5,lp.z-right.z*0.8);head.rotation.y=ang;
+    scene.add(pole,head);
+  }
+  if(i%6===0){
+    const side=(i%12===0?1:-1),bp=pt.clone().addScaledVector(right,side*(36+Math.abs(Math.sin(i))*28));
+    const h=35+Math.abs(Math.cos(i*3.7))*130,w=26+Math.abs(Math.sin(i*2.1))*18;
+    const bm=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),bldgM);bm.position.set(bp.x,h/2-14,bp.z);bm.rotation.y=ang;
+    const wb=new THREE.Mesh(new THREE.BoxGeometry(w+0.3,1.2,w+0.3),winM);wb.position.set(bp.x,h*0.82-14,bp.z);wb.rotation.y=ang;
+    scene.add(bm,wb);
+  }
+}
+// レインボーブリッジ風ベイサイド主塔
+[-1,1].forEach(s=>{
+  const tw=new THREE.Mesh(new THREE.BoxGeometry(3.2,85,3.2),new THREE.MeshStandardMaterial({color:0xf8fafc}));
+  tw.position.set(1060+s*9.5,28,320);scene.add(tw);
+});
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
-const wheels=[],fronts=[];let steerWheel=null,lightOn=true,vm=0,tr=null,snapped=false;
+const wheels=[],fronts=[];let steerWheel=null,lightOn=true,vm=0;
 const vNames=['📷 VIEW: 後方','📷 VIEW: ボンネット','📷 VIEW: 車内'];
 
-(async()=>{
-  try{
-    const {TilesRenderer}=await import(['https:/','/esm.sh','/3d-tiles-renderer@0.4.7?deps=three@0.174.0'].join(''));
-    const pUrl=['https:/','/plateau.geospatial.jp','/main/data/3d-tiles/bldg/13100_tokyo/13104_shinjuku-ku/low_resolution/tileset.json'].join('');
-    const tg=new THREE.Group();scene.add(tg);
-    tr=new TilesRenderer(pUrl);
-    tr.errorTarget=8;
-    tr.maxDepth=25;
-    tr.setCamera(camera);
-    tr.setResolutionFromRenderer(camera,renderer);
-    tg.add(tr.group);
-
-    // 回転のみ先に合わせる（位置は実ビル読み込み後に直接スナップ）
-    const lat=THREE.MathUtils.degToRad(35.6896),lon=THREE.MathUtils.degToRad(139.6921);
-    const up=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)).normalize();
-    tg.quaternion.setFromUnitVectors(up,new THREE.Vector3(0,1,0));
-
-    let cnt=0;
-    const bMat=new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:0.4,metalness:0.25});
-    const eMat=new THREE.LineBasicMaterial({color:0x38bdf8,transparent:true,opacity:0.55});
-
-    tr.addEventListener('load-model',({scene:ts})=>{
-      cnt++;
-      ts.traverse(c=>{
-        if(c.isMesh){
-          c.material=bMat;
-          c.add(new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry,25),eMat));
-        }
-      });
-      tg.updateMatrixWorld(true);
-      const b=new THREE.Box3().setFromObject(ts);
-      if(!snapped && !b.isEmpty()){
-        const c=b.getCenter(new THREE.Vector3());
-        // 実ビルのバウンディングボックス中心と最低点(地面)を直接原点(0,0,0)へ移動！
-        tg.position.x -= c.x;
-        tg.position.y -= b.min.y;
-        tg.position.z -= c.z;
-        car.position.set(22,0,0);
-        snapped=true;
-      }
-      ms.textContent=`PLATEAU新宿 (${cnt}区画 / 高さ${Math.round(b.max.y-b.min.y)}m)`;
-    });
-  }catch(e){ms.textContent='街ERR:'+e.message;}
-})();
-const spL=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,24);
-const spR=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,24);
+const spL=new THREE.SpotLight(0xe0f2fe,80,100,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,26);
+const spR=new THREE.SpotLight(0xe0f2fe,80,100,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,26);
 body.add(spL,spL.target,spR,spR.target);
 
 const tMat=new THREE.MeshBasicMaterial({color:0xaa0000}),tgMat=new THREE.MeshBasicMaterial({color:0xff2222,transparent:true,opacity:0});
@@ -139,7 +157,7 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
     const lc=p.worldToLocal(sc2.clone()),piv=new THREE.Group();piv.position.copy(lc);piv.rotation.x=-0.38;p.add(piv);
     p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
   }
-  st.textContent=`R34 OK (輪:${wheels.length})`;
+  st.textContent='R34 GT-R 走行OK！';
 },undefined,()=>{st.textContent='車読込ERR';});
 
 const inp={l:0,r:0,g:0,b:0};
@@ -153,29 +171,31 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
 (function loop(){
   requestAnimationFrame(loop);
   const dt=Math.min(clk.getDelta(),0.05);
-  v=THREE.MathUtils.clamp(inp.g?v+15*dt:inp.b?v-26*dt:v*0.985,-12,48);
-  stA=THREE.MathUtils.lerp(stA,(inp.l?0.55:0)+(inp.r?-0.55:0),10*dt);
+  v=THREE.MathUtils.clamp(inp.g?v+16*dt:inp.b?v-28*dt:v*0.985,-12,56);
+  stA=THREE.MathUtils.lerp(stA,(inp.l?0.52:0)+(inp.r?-0.52:0),10*dt);
   fronts.forEach(p=>p.rotation.y=stA);wheels.forEach(w=>w.rotation.x+=(v*dt)/0.32);
   if(steerWheel)steerWheel.rotation.z=-stA*2.2;
-  if(Math.abs(v)>0.3)hd+=(stA*2.8)*dt*(v>=0?1:-1);
+  if(Math.abs(v)>0.3)hd+=(stA*2.6)*dt*(v>=0?1:-1);
   car.rotation.y=hd;car.position.x+=Math.sin(hd)*v*dt;car.position.z+=Math.cos(hd)*v*dt;
-  body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-stA*(v/48)*0.06,8*dt);
+  body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-stA*(v/56)*0.06,8*dt);
   body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,inp.g?-0.018:inp.b?0.025:0,8*dt);
   tMat.color.setHex(inp.b?0xff3333:lightOn?0xaa0000:0x330000);tgMat.opacity=inp.b?0.85:lightOn?0.2:0;bLt.intensity=inp.b?22:lightOn?2.5:0;
   if(vm===0){
     camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.2,-5.8).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.22);
     camera.lookAt(car.position.x+Math.sin(hd)*6,car.position.y+1.0,car.position.z+Math.cos(hd)*6);
   }else if(vm===1){
-    const p=car.position.clone().add(new THREE.Vector3(0,cd.h*0.72,cd.maxZ*0.32).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
-    camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*25,p.y-0.4,p.z+Math.cos(hd)*25);
+    // ボンネット視点（フロントガラス外のボンネット先端付近）
+    const p=car.position.clone().add(new THREE.Vector3(0,cd.h*0.74,cd.maxZ*0.52).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
+    camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*28,p.y-0.5,p.z+Math.cos(hd)*28);
   }else{
-    const p=car.position.clone().add(new THREE.Vector3(-cd.w*0.21,cd.h*0.86,-0.02).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
-    camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*25,p.y-0.8,p.z+Math.cos(hd)*25);
+    // 車内視点（MOMOハンドル・メーター・前方の道路が同時に見える位置）
+    const p=car.position.clone().add(new THREE.Vector3(-cd.w*0.21,cd.h*0.86,0.06).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
+    camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*28,p.y-1.6,p.z+Math.cos(hd)*28);
   }
   spd.textContent=`${Math.abs(Math.round(v*3.6))} km/h`;
-  camera.updateMatrixWorld();if(tr)tr.update();renderer.render(scene,camera);
+  renderer.render(scene,camera);
 })();
-onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(tr)tr.setResolutionFromRenderer(camera,renderer);};
+onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);};
 </script>
 </body>
 </html>
