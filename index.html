@@ -37,8 +37,8 @@ const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x070d1f);
-scene.fog=new THREE.FogExp2(0x070d1f,0.0007);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.3,3500);
+scene.fog=new THREE.FogExp2(0x070d1f,0.0006);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.3,4000);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -50,8 +50,9 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),new THREE.MeshSta
 ground.rotation.x=-Math.PI/2;scene.add(ground);
 scene.add(new THREE.GridHelper(3000,150,0x00e5ff,0x1e293b));
 
-// PLATEAU 新宿都庁前（北緯35.6896, 東経139.6921）をピンポイント配置
+// PLATEAU 新宿3D都市モデル（読み込んだ実ビルの足元Y=0に自動配置）
 let tilesRenderer=null;
+let centered=false;
 (async()=>{
   try{
     const tilesMod=['https:/','/esm.sh','/3d-tiles-renderer@0.4.7?deps=three@0.174.0'].join('');
@@ -64,22 +65,11 @@ let tilesRenderer=null;
     tilesRenderer.setResolutionFromRenderer(camera,renderer);
     tg.add(tilesRenderer.group);
 
-    const lat=THREE.MathUtils.degToRad(35.6896),lon=THREE.MathUtils.degToRad(139.6921);
-    const a=6378137.0,f=1/298.257223563,e2=f*(2-f);
-    const N=a/Math.sqrt(1-e2*Math.sin(lat)*Math.sin(lat));
-    const alt=74.0;
-    const x=(N+alt)*Math.cos(lat)*Math.cos(lon);
-    const y=(N+alt)*Math.cos(lat)*Math.sin(lon);
-    const z=(N*(1-e2)+alt)*Math.sin(lat);
-
+    // 新宿区中心(北緯35.6938, 東経139.7034)の地表法線を真上(Y+)に回転
+    const lat=THREE.MathUtils.degToRad(35.6938),lon=THREE.MathUtils.degToRad(139.7034);
     const up=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)).normalize();
-    const east=new THREE.Vector3(-Math.sin(lon),Math.cos(lon),0).normalize();
-    const north=new THREE.Vector3().crossVectors(up,east).normalize();
-
-    const m=new THREE.Matrix4().makeBasis(east,up,north.negate()).invert();
-    tg.quaternion.setFromRotationMatrix(m);
-    const pos=new THREE.Vector3(x,y,z).applyQuaternion(tg.quaternion);
-    tg.position.copy(pos.negate());
+    const q=new THREE.Quaternion().setFromUnitVectors(up,new THREE.Vector3(0,1,0));
+    tg.quaternion.copy(q);
 
     let bldgCount=0;
     tilesRenderer.addEventListener('load-model',({scene:tileScene})=>{
@@ -89,6 +79,15 @@ let tilesRenderer=null;
           c.material=new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:0.45,metalness:0.25});
         }
       });
+      if(!centered){
+        tg.updateMatrixWorld(true);
+        const b=new THREE.Box3().setFromObject(tileScene);
+        if(!b.isEmpty()){
+          const c=b.getCenter(new THREE.Vector3());
+          tg.position.set(-c.x,-b.min.y,-c.z);
+          centered=true;
+        }
+      }
       mapst.textContent=`新宿ビル表示中 (${bldgCount}区画)`;
     });
   }catch(e){mapst.textContent='街エラー:'+e.message;}
@@ -101,11 +100,11 @@ const spL=new THREE.SpotLight(0xdbeafe,65,85,0.6,0.5,1);spL.position.set(0.64,0.
 const spR=new THREE.SpotLight(0xdbeafe,65,85,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,22);
 body.add(spL,spL.target,spR,spR.target);
 
-// R34丸目4灯テールランプ（実車レンズ位置にぴったり補正）
+// R34丸目4灯テールランプ（高さ0.815・外側±0.67・内側±0.47に精密補正）
 const tailMat=new THREE.MeshBasicMaterial({color:0xaa0000});
-[[0.70,0.85,0.088],[0.52,0.85,0.068],[-0.70,0.85,0.088],[-0.52,0.85,0.068]].forEach(([x,y,r])=>{
-  const m=new THREE.Mesh(new THREE.RingGeometry(r*0.45,r,20),tailMat);
-  m.position.set(x,y,-2.23);m.rotation.y=Math.PI;body.add(m);
+[[0.67,0.815,0.082],[0.47,0.815,0.064],[-0.67,0.815,0.082],[-0.47,0.815,0.064]].forEach(([x,y,r])=>{
+  const m=new THREE.Mesh(new THREE.RingGeometry(r*0.45,r,24),tailMat);
+  m.position.set(x,y,-2.22);m.rotation.y=Math.PI;body.add(m);
 });
 const brkLight=new THREE.PointLight(0xff1111,2.5,8);brkLight.position.set(0,0.80,-2.45);body.add(brkLight);
 lbtn.onclick=()=>{lightOn=!lightOn;spL.visible=spR.visible=lightOn;lbtn.textContent=lightOn?'💡 LIGHT: ON':'💡 LIGHT: OFF';};
