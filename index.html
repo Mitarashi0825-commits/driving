@@ -60,8 +60,7 @@ function mkTex(w,h,fn,rx,ry){
 
 const mainTex=mkTex(512,512,(g,w,h)=>{
   g.fillStyle='#161b26';g.fillRect(0,0,w,h);
-  for(let i=0;i<2000;i++){g.fillStyle=Math.random()>0.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.2)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
-  const trk=new Array(65,155,355,445);trk.forEach(x=>{g.fillStyle='rgba(0,0,0,.28)';g.fillRect(x-18,0,36,h);});
+  new Array(65,155,355,445).forEach(x=>{g.fillStyle='rgba(0,0,0,.28)';g.fillRect(x-18,0,36,h);});
   g.fillStyle='#f8fafc';g.fillRect(14,0,6,h);g.fillRect(w-20,0,6,h);g.fillRect(w/2-24,0,5,h);g.fillRect(w/2+19,0,5,h);
   for(let y=20;y<h;y+=96){g.fillRect(115,y,5,46);g.fillRect(392,y,5,46);}
   const arw=(cx,cy,d)=>{g.save();g.translate(cx,cy);if(d<0)g.rotate(Math.PI);g.fillRect(-4,-24,8,48);g.beginPath();g.moveTo(0,-42);g.lineTo(-16,-20);g.lineTo(16,-20);g.fill();g.restore();};
@@ -86,8 +85,7 @@ const tKabuki=mkTex(512,512,(g,w,h)=>{
 
 const mGlass=new THREE.MeshStandardMaterial({map:tGlass,emissiveMap:tGlass,emissive:0xe0f2fe,emissiveIntensity:1.2,roughness:0.15,metalness:0.8});
 const mKabuki=new THREE.MeshStandardMaterial({map:tKabuki,emissiveMap:tKabuki,emissive:0xffffff,emissiveIntensity:1.5,roughness:0.25,metalness:0.45});
-const signCols=new Array(0xfacc15,0x22c55e,0xffffff,0xef4444,0x00e5ff);
-const signMats=signCols.map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.8,roughness:0.2}));
+const signMats=new Array(0xfacc15,0x22c55e,0xffffff,0xef4444,0x00e5ff).map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.8,roughness:0.2}));
 const walkMat=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:0.75}),crossMat=new THREE.MeshBasicMaterial({color:0xf1f5f9});
 const poleMat=new THREE.MeshStandardMaterial({color:0x64748b,metalness:0.8}),lampMat=new THREE.MeshBasicMaterial({color:0xffb74d});
 const hwyMat=new THREE.MeshStandardMaterial({color:0x475569,roughness:0.65}),girderMat=new THREE.MeshStandardMaterial({color:0x1e463a,roughness:0.5});
@@ -136,6 +134,9 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
                 const sp=new THREE.Mesh(new THREE.BoxGeometry(0.2,5.6,0.2),poleMat);sp.position.set(prev.x+nx,2.8,prev.z+nz);
                 const sl=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,8),propIdx%2===0?sigRed:sigBlu);sl.position.set(prev.x+nx*0.82,5.4,prev.z+nz*0.82);scene.add(sp,sl);
               }
+            }
+            if(isHwy){
+              const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyMat);side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
 </script>
 </body>
 </html>
