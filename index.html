@@ -166,6 +166,7 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
     const p=car.position.clone().add(new THREE.Vector3(-cd.w*0.21,cd.h*0.78,-0.15).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*20,p.y-0.3,p.z+Math.cos(hd)*20);
   }
+  spd.textContent=`${Math.abs(Math.round(v*3.6))} km/h`;
 </script>
 </body>
 </html>
