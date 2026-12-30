@@ -9,7 +9,7 @@ html
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070d1f;font-family:sans-serif}
 #c{width:100%;height:100%;position:fixed;inset:0}
-#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;line-height:1.4;z-index:10;max-width:220px}
+#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;line-height:1.4;z-index:10;max-width:225px}
 #spd{font-size:22px;font-weight:bold;color:#00e5ff}
 #lbtn{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,229,255,.25);border:2px solid #00e5ff;color:#fff;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:bold;z-index:20}
 .ctrls{position:fixed;bottom:20px;width:100%;display:flex;justify-content:space-between;padding:0 24px;z-index:20;pointer-events:none}
@@ -22,7 +22,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="mapst">新宿ビル群 読込中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="mapst">新宿ビル群 接続中...</div></div>
 <button id="lbtn">💡 LIGHT: ON</button>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
@@ -36,23 +36,27 @@ const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x070d1f);
-scene.fog=new THREE.FogExp2(0x070d1f,0.0006);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.3,4000);
+scene.background=new THREE.Color(0x091229);
+scene.fog=new THREE.FogExp2(0x091229,0.0005);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.3,5000);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.getElementById('c').appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0xb0c4de,2.0));
-const dl=new THREE.DirectionalLight(0xffffff,2.4);dl.position.set(150,300,150);scene.add(dl);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),new THREE.MeshStandardMaterial({color:0x0f172a}));
+scene.add(new THREE.AmbientLight(0xcbd5e1,2.2));
+const dl=new THREE.DirectionalLight(0xffffff,2.5);dl.position.set(150,350,150);scene.add(dl);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:0x0f172a}));
 ground.rotation.x=-Math.PI/2;scene.add(ground);
-scene.add(new THREE.GridHelper(3000,150,0x00e5ff,0x1e293b));
+scene.add(new THREE.GridHelper(4000,200,0x00e5ff,0x1e293b));
 
-// PLATEAU 新宿3D都市モデル（読み込んだ実ビルの足元Y=0に自動配置）
+const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
+const wheels=[],fronts=[],tailMats=[],headMats=[];
+let lightOn=true;
+
+// PLATEAU 新宿3D都市モデル（実データ読み込み＆自動配置）
 let tilesRenderer=null;
-let centered=false;
+let snapped=false;
 (async()=>{
   try{
     const tilesMod=['https:/','/esm.sh','/3d-tiles-renderer@0.4.7?deps=three@0.174.0'].join('');
@@ -60,62 +64,95 @@ let centered=false;
     const pUrl=['https:/','/plateau.geospatial.jp','/main/data/3d-tiles/bldg/13100_tokyo/13104_shinjuku-ku/low_resolution/tileset.json'].join('');
     const tg=new THREE.Group();scene.add(tg);
     tilesRenderer=new TilesRenderer(pUrl);
-    tilesRenderer.errorTarget=12;
+    tilesRenderer.errorTarget=8;
     tilesRenderer.setCamera(camera);
     tilesRenderer.setResolutionFromRenderer(camera,renderer);
     tg.add(tilesRenderer.group);
 
-    // 新宿区中心(北緯35.6938, 東経139.7034)の地表法線を真上(Y+)に回転
-    const lat=THREE.MathUtils.degToRad(35.6938),lon=THREE.MathUtils.degToRad(139.7034);
+    // 新宿駅西口〜都庁周辺（北緯35.6915, 東経139.6960）を真上(Y+)に回転
+    const lat=THREE.MathUtils.degToRad(35.6915),lon=THREE.MathUtils.degToRad(139.6960);
     const up=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)).normalize();
     const q=new THREE.Quaternion().setFromUnitVectors(up,new THREE.Vector3(0,1,0));
     tg.quaternion.copy(q);
 
-    let bldgCount=0;
+    // 初期の仮位置（地球半径+標高分下げる）
+    const R=6378137+65;
+    tg.position.set(0,-R,0);
+
+    let count=0;
     tilesRenderer.addEventListener('load-model',({scene:tileScene})=>{
-      bldgCount++;
+      count++;
       tileScene.traverse(c=>{
         if(c.isMesh){
-          c.material=new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:0.45,metalness:0.25});
+          c.material=new THREE.MeshStandardMaterial({color:0xdbeafe,roughness:0.4,metalness:0.2});
         }
       });
-      if(!centered){
+      if(!snapped){
         tg.updateMatrixWorld(true);
         const b=new THREE.Box3().setFromObject(tileScene);
-        if(!b.isEmpty()){
+        if(!b.isEmpty() && b.max.y-b.min.y > 5){
+          // 読み込まれた最初のビルのすぐ横（地上Y=0）へ車を移動
           const c=b.getCenter(new THREE.Vector3());
-          tg.position.set(-c.x,-b.min.y,-c.z);
-          centered=true;
+          tg.position.y -= b.min.y;
+          car.position.set(c.x + 18, 0, c.z);
+          snapped=true;
         }
       }
-      mapst.textContent=`新宿ビル表示中 (${bldgCount}区画)`;
+      mapst.textContent=`新宿ビル表示中 (${count}区画)`;
     });
   }catch(e){mapst.textContent='街エラー:'+e.message;}
 })();
 
-const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
-const wheels=[],fronts=[];let lightOn=true;
+// 路面を照らすヘッドライト光＋後方の赤いブレーキ残光
+const spL=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,24);
+const spR=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,24);
+const brkLight=new THREE.PointLight(0xff1111,2.5,7);brkLight.position.set(0,0.80,-2.45);
+body.add(spL,spL.target,spR,spR.target,brkLight);
 
-const spL=new THREE.SpotLight(0xdbeafe,65,85,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,22);
-const spR=new THREE.SpotLight(0xdbeafe,65,85,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,22);
-body.add(spL,spL.target,spR,spR.target);
-
-// R34丸目4灯テールランプ（高さ0.815・外側±0.67・内側±0.47に精密補正）
-const tailMat=new THREE.MeshBasicMaterial({color:0xaa0000});
-[[0.67,0.815,0.082],[0.47,0.815,0.064],[-0.67,0.815,0.082],[-0.47,0.815,0.064]].forEach(([x,y,r])=>{
-  const m=new THREE.Mesh(new THREE.RingGeometry(r*0.45,r,24),tailMat);
-  m.position.set(x,y,-2.22);m.rotation.y=Math.PI;body.add(m);
-});
-const brkLight=new THREE.PointLight(0xff1111,2.5,8);brkLight.position.set(0,0.80,-2.45);body.add(brkLight);
-lbtn.onclick=()=>{lightOn=!lightOn;spL.visible=spR.visible=lightOn;lbtn.textContent=lightOn?'💡 LIGHT: ON':'💡 LIGHT: OFF';};
+lbtn.onclick=()=>{
+  lightOn=!lightOn;
+  spL.visible=spR.visible=lightOn;
+  headMats.forEach(m=>m.emissiveIntensity=lightOn?2.5:0);
+  lbtn.textContent=lightOn?'💡 LIGHT: ON':'💡 LIGHT: OFF';
+};
 
 const manager=new THREE.LoadingManager();
 manager.setURLModifier(url=>url.replace('./textures/','./').replace('textures/',''));
 
 new GLTFLoader(manager).load('./scene.gltf',g=>{
   const m=g.scene,box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
-  const sc=4.6/Math.max(sz.x,sz.y,sz.z);m.scale.setScalar(sc);m.position.set(-ct.x*sc,-box.min.y*sc,-ct.z*sc);body.add(m);
+  const sc=4.6/Math.max(sz.x,sz.y,sz.z);
+  m.scale.setScalar(sc);
+  m.position.set(-ct.x*sc,-box.min.y*sc,-ct.z*sc);
+  body.add(m);
   m.updateMatrixWorld(true);
+
+  // R34 3Dモデル本体のテールランプ＆ヘッドライトメッシュを直接検出して自己発光させる
+  m.traverse(o=>{
+    if(o.isMesh && o.material){
+      const mb=new THREE.Box3().setFromObject(o);
+      const mc=mb.getCenter(new THREE.Vector3());
+      const mats=Array.isArray(o.material)?o.material:[o.material];
+      mats.forEach(mat=>{
+        const isRed=mat.color && mat.color.r > 0.35 && mat.color.g < 0.25 && mat.color.b < 0.25;
+        const nameMatch=/tail|brake|rear.*light|stop/i.test(o.name+' '+mat.name);
+        // 車体後端(Z < -1.8)にある赤いレンズまたはテールライトパーツを直接発光化
+        if((mc.z < -1.8 && mc.y > 0.65 && mc.y < 0.96 && Math.abs(mc.x) > 0.35 && isRed) || nameMatch){
+          mat.emissive=new THREE.Color(0xff0000);
+          mat.emissiveIntensity=1.2;
+          tailMats.push(mat);
+        }
+        // 前端(Z > 1.8)のヘッドライトレンズを直接発光化
+        if((mc.z > 1.8 && mc.y > 0.55 && mc.y < 0.85 && Math.abs(mc.x) > 0.45) || /head.*light|lamp/i.test(o.name+' '+mat.name)){
+          mat.emissive=new THREE.Color(0xdbeafe);
+          mat.emissiveIntensity=2.5;
+          headMats.push(mat);
+        }
+      });
+    }
+  });
+
+  // タイヤ回転ピボット
   const cands=[];
   m.traverse(o=>{if((o.isMesh||o.isGroup)&&/wheel|tire|tyre|rim/i.test(o.name))cands.push(o);});
   cands.filter(o=>!cands.some(x=>x!==o&&x.children.includes(o))).forEach(w=>{
@@ -123,7 +160,7 @@ new GLTFLoader(manager).load('./scene.gltf',g=>{
     const lc=p.worldToLocal(wc.clone()),sp=new THREE.Group();sp.position.copy(lc);p.add(sp);
     const s=new THREE.Group();sp.add(s);w.position.sub(lc);s.add(w);wheels.push(s);if(wc.z>0.2)fronts.push(sp);
   });
-  st.textContent='R34 GT-R 走行OK！';
+  st.textContent=`R34 走行OK！(ランプ${tailMats.length}箇所連動)`;
 },undefined,()=>{st.textContent='車読込エラー';});
 
 const inp={l:0,r:0,g:0,b:0};
@@ -144,9 +181,13 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
   car.rotation.y=hd;car.position.x+=Math.sin(hd)*v*dt;car.position.z+=Math.cos(hd)*v*dt;
   body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-stA*(v/48)*0.06,8*dt);
   body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,inp.g?-0.018:inp.b?0.025:0,8*dt);
-  tailMat.color.setHex(inp.b?0xff1a1a:lightOn?0x990000:0x330000);
-  brkLight.intensity=inp.b?18:lightOn?2.5:0;
-  camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.25,-6).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.16);
+
+  // 埋め込みテールランプの輝度をブレーキに連動
+  const tInt=inp.b?4.5:(lightOn?1.1:0.15);
+  tailMats.forEach(mat=>mat.emissiveIntensity=tInt);
+  brkLight.intensity=inp.b?18:(lightOn?2.5:0);
+
+  camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.25,-6).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.2);
   camera.lookAt(car.position.x+Math.sin(hd)*5,car.position.y+1.05,car.position.z+Math.cos(hd)*5);
   spd.textContent=`${Math.abs(Math.round(v*3.6))} km/h`;
   camera.updateMatrixWorld();
