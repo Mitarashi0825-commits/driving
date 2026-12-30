@@ -30,6 +30,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </div>
 <script type="module">
 const st=document.getElementById('st'),ms=document.getElementById('ms'),spd=document.getElementById('spd'),lb=document.getElementById('lb'),vb=document.getElementById('vb');
+window.onerror=e=>{st.textContent='ERR:'+e;};
 const cdn=['https:/','/esm.sh','/three@0.174.0'].join('');
 const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
@@ -241,4 +242,3 @@ onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix
 </script>
 </body>
 </html>
-      const ht=parseFloat(e.tags.height)||(lv>0?lv*3.8:16+Math.abs(Math.sin(bldgCnt))*48);
