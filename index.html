@@ -4,12 +4,12 @@ html
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tokyo Real Drive</title>
+<title>Tokyo Real Drive - R34 GT-R</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#091024;font-family:sans-serif}
 #c{width:100%;height:100%;position:fixed;inset:0}
-#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.6);padding:8px 12px;border-radius:8px;font-size:12px;z-index:10}
+#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;line-height:1.4;z-index:10;max-width:210px}
 #spd{font-size:22px;font-weight:bold;color:#00e5ff}
 #lbtn{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,229,255,.25);border:2px solid #00e5ff;color:#fff;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:bold;z-index:20}
 .ctrls{position:fixed;bottom:20px;width:100%;display:flex;justify-content:space-between;padding:0 24px;z-index:20;pointer-events:none}
@@ -22,23 +22,24 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">起動中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">起動中...</div><div id="mapst">街データ読込中...</div></div>
 <button id="lbtn">💡 LIGHT: ON</button>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
   <div class="grp"><div class="btn ped" id="brk">BRAKE</div><div class="btn ped" id="gas">ACCEL</div></div>
 </div>
 <script type="module">
-const st=document.getElementById('st'),spd=document.getElementById('spd'),lbtn=document.getElementById('lbtn');
+const st=document.getElementById('st'),mapst=document.getElementById('mapst'),spd=document.getElementById('spd'),lbtn=document.getElementById('lbtn');
 window.addEventListener('error',e=>st.textContent='Err:'+e.message);
 
-const cdn=['https:/','/cdn.jsdelivr.net','/npm/three@0.174.0'].join('');
-const THREE=await import(cdn+'/build/three.module.js');
+const cdn=['https:/','/esm.sh','/three@0.174.0'].join('');
+const THREE=await import(cdn);
+const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x091024);
-scene.fog=new THREE.FogExp2(0x091024,0.002);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.3,1500);
+scene.fog=new THREE.FogExp2(0x091024,0.0015);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.3,1800);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -49,6 +50,27 @@ const dl=new THREE.DirectionalLight(0xffffff,1.8);dl.position.set(80,160,80);sce
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshStandardMaterial({color:0x0d1326}));
 ground.rotation.x=-Math.PI/2;scene.add(ground);
 scene.add(new THREE.GridHelper(2000,100,0x00e5ff,0x1b2847));
+
+// PLATEAU 新宿3D都市モデル読み込み
+let tilesRenderer=null;
+(async()=>{
+  try{
+    const tilesMod=['https:/','/esm.sh','/3d-tiles-renderer@0.4.7?deps=three@0.174.0'].join('');
+    const {TilesRenderer}=await import(tilesMod);
+    const pUrl=['https:/','/plateau.geospatial.jp','/main/data/3d-tiles/bldg/13100_tokyo/13104_shinjuku-ku/low_resolution/tileset.json'].join('');
+    const tg=new THREE.Group();scene.add(tg);
+    tilesRenderer=new TilesRenderer(pUrl);
+    tilesRenderer.errorTarget=16;
+    tilesRenderer.setCamera(camera);
+    tilesRenderer.setResolutionFromRenderer(camera,renderer);
+    tg.add(tilesRenderer.group);
+    const lat=THREE.MathUtils.degToRad(35.6896),lon=THREE.MathUtils.degToRad(139.6921),R=6378137;
+    const x=R*Math.cos(lat)*Math.cos(lon),y=R*Math.cos(lat)*Math.sin(lon),z=R*Math.sin(lat);
+    tg.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(x,y,z).normalize(),new THREE.Vector3(0,1,0)));
+    tg.position.set(0,-R-74,0);
+    mapst.textContent='新宿PLATEAU表示OK';
+  }catch(e){mapst.textContent='街読込エラー:'+e.message;}
+})();
 
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
 const wheels=[],fronts=[];let lightOn=true;
@@ -63,21 +85,30 @@ const tailMat=new THREE.MeshBasicMaterial({color:0xaa0000});
   m.position.set(x,y,-2.26);m.rotation.y=Math.PI;body.add(m);
 });
 const brkLight=new THREE.PointLight(0xff1111,2.5,8);brkLight.position.set(0,0.75,-2.5);body.add(brkLight);
-
 lbtn.onclick=()=>{lightOn=!lightOn;spL.visible=spR.visible=lightOn;lbtn.textContent=lightOn?'💡 LIGHT: ON':'💡 LIGHT: OFF';};
 
+// 仮ボディ（scene.gltf読み込み完了まで表示）
 const tmp=new THREE.Group();
 const bMat=new THREE.MeshStandardMaterial({color:0x1d4ed8,metalness:0.6,roughness:0.25});
 const b1=new THREE.Mesh(new THREE.BoxGeometry(1.82,0.62,4.5),bMat);b1.position.y=0.62;
 const b2=new THREE.Mesh(new THREE.BoxGeometry(1.48,0.48,2.1),new THREE.MeshStandardMaterial({color:0x0f172a}));b2.position.set(0,1.12,-0.15);
-const b3=new THREE.Mesh(new THREE.BoxGeometry(1.72,0.06,0.24),bMat);b3.position.set(0,1.16,-2.05);
-tmp.add(b1,b2,b3);
-const wGeo=new THREE.CylinderGeometry(0.33,0.33,0.26,16);wGeo.rotateZ(Math.PI/2);
-const wMat=new THREE.MeshStandardMaterial({color:0x1e293b});
-[[0.86,0.33,1.38,1],[-0.86,0.33,1.38,1],[0.86,0.33,-1.38,0],[-0.86,0.33,-1.38,0]].forEach(([x,y,z,f])=>{
-  const p=new THREE.Group();p.position.set(x,y,z);const s=new THREE.Group();s.add(new THREE.Mesh(wGeo,wMat));p.add(s);tmp.add(p);wheels.push(s);if(f)fronts.push(p);
-});
-body.add(tmp);st.textContent='走行OK（ACCELで発進）';
+tmp.add(b1,b2);body.add(tmp);
+
+// 本物のR34 GT-R読み込み
+new GLTFLoader().load('./scene.gltf',g=>{
+  body.remove(tmp);
+  const m=g.scene,box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
+  const sc=4.6/Math.max(sz.x,sz.y,sz.z);m.scale.setScalar(sc);m.position.set(-ct.x*sc,-box.min.y*sc,-ct.z*sc);body.add(m);
+  m.updateMatrixWorld(true);
+  const cands=[];
+  m.traverse(o=>{if((o.isMesh||o.isGroup)&&/wheel|tire|tyre|rim/i.test(o.name))cands.push(o);});
+  cands.filter(o=>!cands.some(x=>x!==o&&x.children.includes(o))).forEach(w=>{
+    const wc=new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()),p=w.parent;if(!p)return;
+    const lc=p.worldToLocal(wc.clone()),sp=new THREE.Group();sp.position.copy(lc);p.add(sp);
+    const s=new THREE.Group();sp.add(s);w.position.sub(lc);s.add(w);wheels.push(s);if(wc.z>0.2)fronts.push(sp);
+  });
+  st.textContent='R34 GT-R 読込完了！';
+},undefined,()=>{st.textContent='仮車両（scene.gltf未UP）';});
 
 const inp={l:0,r:0,g:0,b:0};
 ['l','r','gas','brk'].forEach((id,i)=>{
@@ -102,9 +133,11 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
   camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.25,-6).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.16);
   camera.lookAt(car.position.x+Math.sin(hd)*5,car.position.y+1.05,car.position.z+Math.cos(hd)*5);
   spd.textContent=`${Math.abs(Math.round(v*3.6))} km/h`;
+  camera.updateMatrixWorld();
+  if(tilesRenderer)tilesRenderer.update();
   renderer.render(scene,camera);
 })();
-onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
+onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(tilesRenderer)tilesRenderer.setResolutionFromRenderer(camera,renderer);};
 </script>
 </body>
 </html>
