@@ -136,6 +136,38 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
               }
             }
             if(isHwy){
+              const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyMat);side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
+              if(propIdx%3===0){const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyMat);pier.position.set(mx,y/2,mz);scene.add(pier);}
+            }
+            if(isMain&&len>18&&propIdx%2===0){
+              const nx=Math.cos(ang)*(w/2+0.8),nz=-Math.sin(ang)*(w/2+0.8);
+              const pole=new THREE.Mesh(new THREE.BoxGeometry(0.18,6.8,0.18),poleMat);pole.position.set(mx+nx,3.4,mz+nz);
+              const arm=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.18,0.32),lampMat);arm.position.set(mx+nx*0.82,6.8,mz+nz*0.82);arm.rotation.y=ang;scene.add(pole,arm);
+            }
+            propIdx++;
+          }
+        }
+        prev=pt;
+      });
+    }else if(e.tags&&e.tags.building&&pts.length>=3){
+      bldgCnt++;
+      const shp=new THREE.Shape();let first=true;
+      pts.forEach(p=>{if(first){shp.moveTo(p.x,-p.z);first=false;}else{shp.lineTo(p.x,-p.z);}});
+      const lv=parseFloat(e.tags['building:levels'])||0,ht=parseFloat(e.tags.height)||(lv>0?lv*3.8:18+Math.abs(Math.sin(bldgCnt))*45);
+      const geo=new THREE.ExtrudeGeometry(shp,{depth:ht,bevelEnabled:false});geo.rotateX(-Math.PI/2);
+      const bm=new THREE.Mesh(geo,ht>65?mGlass:mKabuki);scene.add(bm);
+      const box=new THREE.Box3().setFromObject(bm);bldgBoxes.push(box);
+      const cx=(box.min.x+box.max.x)/2,cz=(box.min.z+box.max.z)/2,bw=box.max.x-box.min.x,bd=box.max.z-box.min.z;
+      if(ht>22&&ht<85&&bw>6&&bd>6&&bldgCnt%3===0){
+        const sw=Math.min(bw*0.75,14),sh=Math.min(ht*0.28,9);
+        const sign=new THREE.Mesh(new THREE.BoxGeometry(sw,sh,Math.min(bd*0.75,12)),signMats[bldgCnt%signMats.length]);
+        sign.position.set(cx,ht+sh/2,cz);scene.add(sign);
+      }
+      if(ht>80){const bc=new THREE.Mesh(new THREE.SphereGeometry(0.95,8,8),beaconMat);bc.position.set(cx,ht+1.2,cz);scene.add(bc);beacons.push(bc);}
+    }
+  });
+  let best=null,maxL=-1;
+  for(const s of mainSegs){
 const spL=new THREE.SpotLight(0xe0f2fe,150,150,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,32);
 const spR=new THREE.SpotLight(0xe0f2fe,150,150,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,32);
 body.add(spL,spL.target,spR,spR.target);
