@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tokyo Real Drive - Shinjuku Night</title>
+<title>Tokyo Real Drive - Real Shinjuku</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#03060f;font-family:sans-serif}
@@ -22,7 +22,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="ms">新宿リアル夜景 生成中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="ms">新宿の実在道路 取得中...</div></div>
 <div class="top"><button class="tb" id="lb">💡 LIGHT: ON</button><button class="tb" id="vb">📷 VIEW: 後方</button></div>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
@@ -43,8 +43,7 @@ document.getElementById('c').appendChild(renderer.domElement);
 
 scene.add(new THREE.AmbientLight(0x8ea4c8,1.7));
 const dl=new THREE.DirectionalLight(0xdbeafe,1.5);dl.position.set(200,500,200);scene.add(dl);
-const gnd=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),new THREE.MeshStandardMaterial({color:0x0c111d,roughness:0.85}));
-gnd.rotation.x=-Math.PI/2;scene.add(gnd);
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(8000,8000),new THREE.MeshStandardMaterial({color:0x0c111d,roughness:0.85}));gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
 const wheels=new Array(),fronts=new Array(),bldgBoxes=new Array(),beacons=new Array();
@@ -57,7 +56,7 @@ function mkTex(w,h,fn,rx=1,ry=1){
 }
 const roadTex=mkTex(256,256,(g,w,h)=>{
   g.fillStyle='#191f2b';g.fillRect(0,0,w,h);
-  for(let i=0;i<3500;i++){g.fillStyle=Math.random()>.5?'rgba(255,255,255,.045)':'rgba(0,0,0,.18)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
+  for(let i=0;i<2500;i++){g.fillStyle=Math.random()>.5?'rgba(255,255,255,.045)':'rgba(0,0,0,.18)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
   g.fillStyle='rgba(0,0,0,.25)';g.fillRect(52,0,34,h);g.fillRect(170,0,34,h);
   g.fillStyle='#f8fafc';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
   g.fillStyle='#facc15';g.fillRect(w/2-2,18,4,92);
@@ -67,54 +66,41 @@ const bldgMats=new Array(
   (()=>{const t=mkTex(256,512,(g,w,h)=>{g.fillStyle='#11131a';g.fillRect(0,0,w,h);for(let y=10;y<h;y+=20)for(let x=10;x<w;x+=18){const r=Math.random();if(r>0.32){g.fillStyle=r>0.75?'#fef08a':r>0.5?'#fde047':'#52525b';g.fillRect(x,y,12,11);}}},0.055,0.055);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.6,roughness:0.4});})(),
   (()=>{const t=mkTex(256,512,(g,w,h)=>{g.fillStyle='#0d0b14';g.fillRect(0,0,w,h);const cols=new Array('#ff2a85','#00e5ff','#ff9e00','#a855f7','#22c55e');for(let y=12;y<h;y+=28){g.fillStyle=cols.at(Math.floor(Math.random()*cols.length));g.fillRect(14,y,w-28,14);g.fillStyle='#ffffff';g.fillRect(24,y+4,w-48,5);}},0.06,0.06);return new THREE.MeshStandardMaterial({map:t,emissiveMap:t,emissive:0xffffff,emissiveIntensity:0.85,roughness:0.35});})()
 );
-
-const walkMat=new THREE.MeshStandardMaterial({color:0x334155,roughness:0.8});
-const crossMat=new THREE.MeshBasicMaterial({color:0xe2e8f0});
-const poleMat=new THREE.MeshStandardMaterial({color:0x475569,metalness:0.6});
-const lampMat=new THREE.MeshBasicMaterial({color:0xffb74d});
-const hwyWallMat=new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.7});
-const beaconMat=new THREE.MeshBasicMaterial({color:0xff1744});
+const walkMat=new THREE.MeshStandardMaterial({color:0x334155,roughness:0.8}),crossMat=new THREE.MeshBasicMaterial({color:0xe2e8f0});
+const poleMat=new THREE.MeshStandardMaterial({color:0x475569,metalness:0.6}),lampMat=new THREE.MeshBasicMaterial({color:0xffb74d});
+const hwyWallMat=new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.7}),beaconMat=new THREE.MeshBasicMaterial({color:0xff1744});
 const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.MeshBasicMaterial({color:0x00e676});
 
 (async()=>{
   const lat0=35.6896,lon0=139.6921;
   const toXZ=(la,lo)=>new Array((lo-lon0)*111320*Math.cos(lat0*Math.PI/180),-(la-lat0)*110540);
-  const q=`[out:json][timeout:25];(way["highway"~"motorway|trunk|primary|secondary|tertiary|residential"](35.6835,139.6850,35.6960,139.7010);way["building"](35.6845,139.6860,35.6950,139.7000););out body;>;out skel qt;`;
+  const q=`[out:json][timeout:25];(way["highway"~"motorway|trunk|primary|secondary|tertiary|residential"](35.6845,139.6860,35.6950,139.7000);way["building"](35.6850,139.6870,35.6945,139.6990););out body;>;out skel qt;`;
   const eps=new Array('https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter');
   let data=null;
   for(const ep of eps){try{const r=await fetch(ep,{method:'POST',body:q});if(r.ok){data=await r.json();break;}}catch(e){}}
   if(!data){ms.textContent='地図取得失敗（再読込してください）';return;}
-
   const nodes=new Map();
   data.elements.forEach(e=>{if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));});
-
   let roadCnt=0,bldgCnt=0,placed=false,propIdx=0;
   data.elements.forEach(e=>{
     if(e.type!=='way'||!e.nodes||e.nodes.length<2)return;
     const pts=e.nodes.map(id=>nodes.get(id)).filter(Boolean);
     if(pts.length<2)return;
-
     if(e.tags&&e.tags.highway){
       roadCnt++;
-      const hw=e.tags.highway,isHwy=(hw==='motorway'||hw==='motorway_link');
-      const isMain=(hw==='trunk'||hw==='primary');
-      const w=isMain?17:isHwy?13:hw==='secondary'?12:7.5;
-      const y=isHwy?7.5:0.03;
+      const hw=e.tags.highway,isHwy=(hw==='motorway'||hw==='motorway_link'),isMain=(hw==='trunk'||hw==='primary');
+      const w=isMain?17:isHwy?13:hw==='secondary'?12:7.5,y=isHwy?7.5:0.03;
       for(let i=0;i<pts.length-1;i++){
-        const p1=pts.at(i),p2=pts.at(i+1);
-        const x1=p1.at(0),z1=p1.at(1),x2=p2.at(0),z2=p2.at(1);
+        const p1=pts.at(i),p2=pts.at(i+1),x1=p1.at(0),z1=p1.at(1),x2=p2.at(0),z2=p2.at(1);
         const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);if(len<0.8)continue;
         const ang=Math.atan2(dx,dz),mx=(x1+x2)/2,mz=(z1+z2)/2;
         const tex=roadTex.clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/12));
         const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.8),new THREE.MeshStandardMaterial({map:tex,roughness:0.35,metalness:0.25}));
         seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
-
         if(isMain&&len>10){
-          const sw=new THREE.Mesh(new THREE.BoxGeometry(w+5.4,0.16,len),walkMat);
-          sw.rotation.y=ang;sw.position.set(mx,0.07,mz);scene.add(sw);
+          const sw=new THREE.Mesh(new THREE.BoxGeometry(w+5.4,0.16,len),walkMat);sw.rotation.y=ang;sw.position.set(mx,0.07,mz);scene.add(sw);
           if(len>26){
-            const cw=new THREE.Mesh(new THREE.PlaneGeometry(w-1.5,3.2),crossMat);
-            cw.rotation.set(-Math.PI/2,0,ang);cw.position.set(x1+dx*0.1,0.05,z1+dz*0.1);scene.add(cw);
+            const cw=new THREE.Mesh(new THREE.PlaneGeometry(w-1.5,3.2),crossMat);cw.rotation.set(-Math.PI/2,0,ang);cw.position.set(x1+dx*0.1,0.05,z1+dz*0.1);scene.add(cw);
             const nx=Math.cos(ang)*(w/2+0.8),nz=-Math.sin(ang)*(w/2+0.8);
             const sp=new THREE.Mesh(new THREE.BoxGeometry(0.18,5.2,0.18),poleMat);sp.position.set(x1+nx,2.6,z1+nz);
             const sb=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.45,0.35),poleMat);sb.position.set(x1+nx*0.85,5.0,z1+nz*0.85);sb.rotation.y=ang;
@@ -123,8 +109,7 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
           }
         }
         if(isHwy){
-          const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyWallMat);
-          side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
+          const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyWallMat);side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
           if(propIdx++%3===0){const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyWallMat);pier.position.set(mx,y/2,mz);scene.add(pier);}
         }
         if(isMain&&len>18&&propIdx++%2===0){
@@ -137,10 +122,9 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
       }
     }else if(e.tags&&e.tags.building&&pts.length>=3){
       bldgCnt++;
-      const p0=pts.at(0);
-      const shp=new THREE.Shape();shp.moveTo(p0.at(0),-p0.at(1));
+      const p0=pts.at(0),shp=new THREE.Shape();shp.moveTo(p0.at(0),-p0.at(1));
       for(let i=1;i<pts.length;i++){const pi=pts.at(i);shp.lineTo(pi.at(0),-pi.at(1));}
-      const lv=parseFloat(e.tags['building:levels'])||0;
+      const lv=parseFloat(e.tags['building:levels'])||0,ht=parseFloat(e.tags.height)||(lv>0?lv*3.8:16+Math.abs(Math.sin(bldgCnt))*48);
 const spL=new THREE.SpotLight(0xe0f2fe,95,120,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,28);
 const spR=new THREE.SpotLight(0xe0f2fe,95,120,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,28);
 body.add(spL,spL.target,spR,spR.target);
@@ -150,7 +134,8 @@ const tGrp=new THREE.Group();body.add(tGrp);const bLt=new THREE.PointLight(0xff1
 
 function mkTail(w,h,mz){
   tGrp.clear();const y=h*0.655,z=mz-0.01;
-  new Array(new Array(w*0.335,y,w*0.043),new Array(w*0.235,y,w*0.034),new Array(-w*0.335,y,w*0.043),new Array(-w*0.235,y,w*0.034)).forEach(a=>{
+  const arr=new Array(new Array(w*0.335,y,w*0.043),new Array(w*0.235,y,w*0.034),new Array(-w*0.335,y,w*0.043),new Array(-w*0.235,y,w*0.034));
+  arr.forEach(a=>{
     const x=a.at(0),py=a.at(1),r=a.at(2);
     const rg=new THREE.Mesh(new THREE.RingGeometry(r*0.44,r,24),tMat);rg.position.set(x,py,z);rg.rotation.y=Math.PI;
     const gl=new THREE.Mesh(new THREE.CircleGeometry(r*1.25,24),tgMat);gl.position.set(x,py,z-0.004);gl.rotation.y=Math.PI;
@@ -206,22 +191,16 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
   requestAnimationFrame(loop);
   const dt=Math.min(clk.getDelta(),0.05),elap=clk.elapsedTime;
   const blink=Math.sin(elap*4)>0;beacons.forEach(b=>b.visible=blink);
-
   v=THREE.MathUtils.clamp(inp.g?v+16*dt:inp.b?v-28*dt:v*0.985,-12,56);
   stA=THREE.MathUtils.lerp(stA,(inp.l?0.52:0)+(inp.r?-0.52:0),10*dt);
   fronts.forEach(p=>p.rotation.y=stA);wheels.forEach(w=>w.rotation.x+=(v*dt)/0.32);
   if(steerWheel)steerWheel.rotation.z=-stA*2.2;
   if(Math.abs(v)>0.3)hd+=(stA*2.6)*dt*(v>=0?1:-1);
-
   const nx=car.position.x+Math.sin(hd)*v*dt,nz=car.position.z+Math.cos(hd)*v*dt;
   let hit=false;
-  for(let i=0;i<bldgBoxes.length;i++){
-    const b=bldgBoxes.at(i);
-    if(nx>b.min.x-1.6&&nx<b.max.x+1.6&&nz>b.min.z-1.6&&nz<b.max.z+1.6){hit=true;break;}
-  }
+  for(let i=0;i<bldgBoxes.length;i++){const b=bldgBoxes.at(i);if(nx>b.min.x-1.6&&nx<b.max.x+1.6&&nz>b.min.z-1.6&&nz<b.max.z+1.6){hit=true;break;}}
   if(hit){v*=-0.3;}else{car.position.x=nx;car.position.z=nz;}
   car.rotation.y=hd;
-
   body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-stA*(v/56)*0.06,8*dt);
   body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,inp.g?-0.018:inp.b?0.025:0,8*dt);
   tMat.color.setHex(inp.b?0xff3333:lightOn?0xaa0000:0x330000);tgMat.opacity=inp.b?0.85:lightOn?0.2:0;bLt.intensity=inp.b?22:lightOn?2.5:0;
