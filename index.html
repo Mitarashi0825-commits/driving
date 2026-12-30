@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tokyo Real Drive - Real Shinjuku</title>
+<title>Tokyo Real Drive - Shinjuku</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#03060f;font-family:sans-serif}
@@ -22,7 +22,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="ms">新宿の実在道路 取得中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">起動中...</div><div id="ms">新宿マップ 準備中...</div></div>
 <div class="top"><button class="tb" id="lb">💡 LIGHT: ON</button><button class="tb" id="vb">📷 VIEW: 後方</button></div>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
@@ -56,7 +56,7 @@ function mkTex(w,h,fn,rx=1,ry=1){
 }
 const roadTex=mkTex(256,256,(g,w,h)=>{
   g.fillStyle='#191f2b';g.fillRect(0,0,w,h);
-  for(let i=0;i<2500;i++){g.fillStyle=Math.random()>.5?'rgba(255,255,255,.045)':'rgba(0,0,0,.18)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
+  for(let i=0;i<2000;i++){g.fillStyle=Math.random()>.5?'rgba(255,255,255,.045)':'rgba(0,0,0,.18)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
   g.fillStyle='rgba(0,0,0,.25)';g.fillRect(52,0,34,h);g.fillRect(170,0,34,h);
   g.fillStyle='#f8fafc';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
   g.fillStyle='#facc15';g.fillRect(w/2-2,18,4,92);
@@ -72,6 +72,7 @@ const hwyWallMat=new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.7}),
 const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.MeshBasicMaterial({color:0x00e676});
 
 (async()=>{
+  ms.textContent='新宿実測データ 通信中...';
   const lat0=35.6896,lon0=139.6921;
   const toXZ=(la,lo)=>new Array((lo-lon0)*111320*Math.cos(lat0*Math.PI/180),-(la-lat0)*110540);
   const q=`[out:json][timeout:25];(way["highway"~"motorway|trunk|primary|secondary|tertiary|residential"](35.6845,139.6860,35.6950,139.7000);way["building"](35.6850,139.6870,35.6945,139.6990););out body;>;out skel qt;`;
