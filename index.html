@@ -8,7 +8,7 @@
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070d1f;font-family:sans-serif}
 #c{position:fixed;inset:0}
-#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;z-index:10;max-width:235px}
+#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;z-index:10;max-width:240px}
 #spd{font-size:22px;font-weight:bold;color:#00e5ff}
 .top{position:fixed;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:20}
 .tb{background:rgba(0,229,255,.25);border:2px solid #00e5ff;color:#fff;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:bold}
@@ -22,7 +22,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">起動中...</div><div id="ms">PLATEAU新宿 接続中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">起動中...</div><div id="ms">PLATEAU新宿 読込中...</div></div>
 <div class="top"><button class="tb" id="lb">💡 LIGHT: ON</button><button class="tb" id="vb">📷 VIEW: 後方</button></div>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
@@ -35,7 +35,7 @@ const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1736);scene.fog=new THREE.FogExp2(0x0b1736,0.00025);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,30000);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,50000);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.getElementById('c').appendChild(renderer.domElement);
 
@@ -53,23 +53,20 @@ const vNames=['📷 VIEW: 後方','📷 VIEW: ボンネット','📷 VIEW: 車�
     const pUrl=['https:/','/plateau.geospatial.jp','/main/data/3d-tiles/bldg/13100_tokyo/13104_shinjuku-ku/low_resolution/tileset.json'].join('');
     const tg=new THREE.Group();scene.add(tg);
     tr=new TilesRenderer(pUrl);
-    tr.errorTarget=12;
-    tr.maxDepth=20;
+    tr.errorTarget=8;
+    tr.maxDepth=25;
     tr.setCamera(camera);
     tr.setResolutionFromRenderer(camera,renderer);
     tg.add(tr.group);
 
-    // 地球中心座標(ECEF)の東京都庁前（北緯35.6896, 東経139.6921）を地上原点(0,0,0)へ正確に配置
+    // 回転のみ先に合わせる（位置は実ビル読み込み後に直接スナップ）
     const lat=THREE.MathUtils.degToRad(35.6896),lon=THREE.MathUtils.degToRad(139.6921);
     const up=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)).normalize();
-    const east=new THREE.Vector3(-Math.sin(lon),Math.cos(lon),0).normalize();
-    const north=new THREE.Vector3().crossVectors(up,east).normalize();
-    const m=new THREE.Matrix4().makeBasis(east,up,north.negate()).setPosition(up.clone().multiplyScalar(6378137));
-    tg.applyMatrix4(m.invert());
+    tg.quaternion.setFromUnitVectors(up,new THREE.Vector3(0,1,0));
 
     let cnt=0;
     const bMat=new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:0.4,metalness:0.25});
-    const eMat=new THREE.LineBasicMaterial({color:0x38bdf8,transparent:true,opacity:0.5});
+    const eMat=new THREE.LineBasicMaterial({color:0x38bdf8,transparent:true,opacity:0.55});
 
     tr.addEventListener('load-model',({scene:ts})=>{
       cnt++;
@@ -79,17 +76,18 @@ const vNames=['📷 VIEW: 後方','📷 VIEW: ボンネット','📷 VIEW: 車�
           c.add(new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry,25),eMat));
         }
       });
-      if(!snapped){
-        tg.updateMatrixWorld(true);
-        const b=new THREE.Box3().setFromObject(ts);
-        if(!b.isEmpty()&&(b.max.y-b.min.y)>8){
-          const c=b.getCenter(new THREE.Vector3());
-          tg.position.y-=b.min.y;
-          car.position.set(c.x+22,0,c.z);
-          snapped=true;
-        }
+      tg.updateMatrixWorld(true);
+      const b=new THREE.Box3().setFromObject(ts);
+      if(!snapped && !b.isEmpty()){
+        const c=b.getCenter(new THREE.Vector3());
+        // 実ビルのバウンディングボックス中心と最低点(地面)を直接原点(0,0,0)へ移動！
+        tg.position.x -= c.x;
+        tg.position.y -= b.min.y;
+        tg.position.z -= c.z;
+        car.position.set(22,0,0);
+        snapped=true;
       }
-      ms.textContent=`PLATEAU新宿 (${cnt}区画表示中)`;
+      ms.textContent=`PLATEAU新宿 (${cnt}区画 / 高さ${Math.round(b.max.y-b.min.y)}m)`;
     });
   }catch(e){ms.textContent='街ERR:'+e.message;}
 })();
@@ -168,11 +166,9 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
     camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.2,-5.8).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.22);
     camera.lookAt(car.position.x+Math.sin(hd)*6,car.position.y+1.0,car.position.z+Math.cos(hd)*6);
   }else if(vm===1){
-    // ボンネット上カメラ（フロントガラス前方のボンネット先端付近から前方を映す）
     const p=car.position.clone().add(new THREE.Vector3(0,cd.h*0.72,cd.maxZ*0.32).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*25,p.y-0.4,p.z+Math.cos(hd)*25);
   }else{
-    // 右ハンドル運転席カメラ（MOMOハンドル＋メーター＋フロントガラス越しの景色）
     const p=car.position.clone().add(new THREE.Vector3(-cd.w*0.21,cd.h*0.86,-0.02).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*25,p.y-0.8,p.z+Math.cos(hd)*25);
   }
