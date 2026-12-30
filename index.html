@@ -7,18 +7,21 @@ html
   <title>Tokyo Real Drive - R34 GT-R</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1021; font-family: sans-serif; }
+    body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #070b19; font-family: sans-serif; }
     #canvas-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
-    
-    /* ステータス・デバッグ表示（スマホ確認用） */
     #hud {
       position: absolute; top: 12px; left: 12px; color: #fff;
-      background: rgba(0, 0, 0, 0.55); padding: 8px 12px; border-radius: 8px;
-      font-size: 13px; line-height: 1.5; pointer-events: none; z-index: 10;
+      background: rgba(0, 0, 0, 0.65); padding: 8px 12px; border-radius: 8px;
+      font-size: 12px; line-height: 1.5; pointer-events: none; z-index: 10; max-width: 220px;
     }
-    #speedometer { font-size: 20px; font-weight: bold; color: #00e5ff; }
-
-    /* スマホ操作用タッチボタン */
+    #speedometer { font-size: 22px; font-weight: bold; color: #00e5ff; }
+    #light-btn {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      background: rgba(0, 229, 255, 0.25); border: 2px solid #00e5ff;
+      color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 12px; font-weight: bold;
+      z-index: 20; backdrop-filter: blur(4px); touch-action: manipulation;
+    }
+    #light-btn.off { background: rgba(0, 0, 0, 0.5); border-color: rgba(255, 255, 255, 0.4); color: #aaa; }
     .controls {
       position: absolute; bottom: 20px; width: 100%; display: flex;
       justify-content: space-between; padding: 0 24px; pointer-events: none; z-index: 20;
@@ -35,15 +38,11 @@ html
     .pedal-btn { width: 76px; height: 76px; border-radius: 16px; font-size: 15px; }
     #btn-gas { border-color: #00e676; }
     #btn-brake { border-color: #ff5252; }
-
-    /* クレジット表記（CC-BY-4.0必須事項） */
     #credit {
       position: absolute; top: 12px; right: 12px; color: rgba(255,255,255,0.6);
-      font-size: 10px; max-width: 180px; text-align: right; pointer-events: none; z-index: 10;
+      font-size: 10px; max-width: 150px; text-align: right; pointer-events: none; z-index: 10;
     }
   </style>
-
-  <!-- Three.js と 3d-tiles-renderer をCDNから読み込み -->
   <script type="importmap">
     {
       "imports": {
@@ -56,17 +55,15 @@ html
 </head>
 <body>
   <div id="canvas-container"></div>
-
   <div id="hud">
     <div id="speedometer">0 km/h</div>
-    <div id="status">R34 GT-R 読み込み中...</div>
+    <div id="status">3Dエンジン起動中...</div>
   </div>
-
+  <button id="light-btn">💡 LIGHT: ON</button>
   <div id="credit">
     Car: "Nissan Skyline R34 GTR 2002" by vecarz (CC-BY-4.0)<br>
     Map: MLIT PLATEAU (CC-BY-4.0)
   </div>
-
   <div class="controls">
     <div class="btn-group">
       <div class="ctrl-btn" id="btn-left">◀</div>
@@ -77,7 +74,6 @@ html
       <div class="ctrl-btn pedal-btn" id="btn-gas">ACCEL</div>
     </div>
   </div>
-
   <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -85,177 +81,150 @@ html
 
     const statusEl = document.getElementById('status');
     const speedEl = document.getElementById('speedometer');
+    const lightBtn = document.getElementById('light-btn');
 
-    // 1. シーン・カメラ・レンダラー設定（iPhone向けに軽量化）
+    window.addEventListener('error', (e) => { statusEl.textContent = 'エラー: ' + e.message; });
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1021);
-    scene.fog = new THREE.FogExp2(0x0b1021, 0.0015);
+    scene.background = new THREE.Color(0x070b19);
+    scene.fog = new THREE.FogExp2(0x070b19, 0.0016);
 
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 1500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // メモリクラッシュ防止
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
     document.getElementById('canvas-container').appendChild(renderer.domElement);
 
-    // 2. ライティング
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.4);
-    scene.add(ambientLight);
-    const dirLight = new THREE.DirectionalLight(0xfff0dd, 2.2);
+    scene.add(new THREE.AmbientLight(0x8899cc, 1.2));
+    const dirLight = new THREE.DirectionalLight(0xddeeff, 1.6);
     dirLight.position.set(100, 200, 100);
     scene.add(dirLight);
+    scene.add(new THREE.GridHelper(2000, 100, 0x00e5ff, 0x162038));
 
-    // 仮の地面グリッド（PLATEAU読み込み前の視認用）
-    const grid = new THREE.GridHelper(2000, 100, 0x00e5ff, 0x1e293b);
-    scene.add(grid);
+    statusEl.textContent = 'R34 GT-R 読込中...';
 
-    // 3. 国土交通省 PLATEAU 東京23区 3D Tiles 読み込み（新宿エリア）
-    // ※公式公開されているPLATEAU 3D Tiles配信エンドポイントを使用
     const PLATEAU_URL = 'https://reearth.io';
     const tilesGroup = new THREE.Group();
     scene.add(tilesGroup);
 
     const tilesRenderer = new TilesRenderer(PLATEAU_URL);
-    tilesRenderer.errorTarget = 16; // iPhoneのメモリ負荷を抑えるLOD設定
+    tilesRenderer.errorTarget = 16;
     tilesRenderer.setCamera(camera);
     tilesRenderer.setResolutionFromRenderer(camera, renderer);
     tilesGroup.add(tilesRenderer.group);
 
-    // 地球座標（ECEF）から新宿駅西口・都庁前の道路付近を原点(0,0,0)に合わせる配置調整
-    // 新宿都庁前（北緯35.6896, 東経139.6921）付近へのオフセット
     const lat = THREE.MathUtils.degToRad(35.6896);
     const lon = THREE.MathUtils.degToRad(139.6921);
     const R = 6378137;
     const x = R * Math.cos(lat) * Math.cos(lon);
     const y = R * Math.cos(lat) * Math.sin(lon);
     const z = R * Math.sin(lat);
-
-    const surfaceNormal = new THREE.Vector3(x, y, z).normalize();
-    const up = new THREE.Vector3(0, 1, 0);
-    const quat = new THREE.Quaternion().setFromUnitVectors(surfaceNormal, up);
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(x, y, z).normalize(), new THREE.Vector3(0, 1, 0));
     tilesGroup.quaternion.copy(quat);
-    tilesGroup.position.set(0, -R - 38, 0); // 路面標高(約38m)に車輪を合わせる
+    tilesGroup.position.set(0, -R - 38, 0);
 
-    // 4. 初期車両（Nissan Skyline R34 GT-R）の読み込み
     const carContainer = new THREE.Group();
     scene.add(carContainer);
+    const carBodyGroup = new THREE.Group();
+    carContainer.add(carBodyGroup);
 
-    const loader = new GLTFLoader();
-    loader.load(
-      './scene.gltf', // 1ファイル化した場合は './car.glb' に変更
+    const wheelSpinMeshes = [];
+    const frontSteerPivots = [];
+    let headlightsOn = true;
+
+    const lightsGroup = new THREE.Group();
+    carBodyGroup.add(lightsGroup);
+
+    const headSpotL = new THREE.SpotLight(0xdbeafe, 45, 70, Math.PI / 5, 0.45, 1.2);
+    headSpotL.position.set(0.62, 0.68, 2.15);
+    headSpotL.target.position.set(0.62, 0.0, 22);
+    lightsGroup.add(headSpotL, headSpotL.target);
+
+    const headSpotR = new THREE.SpotLight(0xdbeafe, 45, 70, Math.PI / 5, 0.45, 1.2);
+    headSpotR.position.set(-0.62, 0.68, 2.15);
+    headSpotR.target.position.set(-0.62, 0.0, 22);
+    lightsGroup.add(headSpotR, headSpotR.target);
+
+    const headBulbMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+    const headGlowGeo = new THREE.SphereGeometry(0.08, 12, 12);
+    const headGlowL = new THREE.Mesh(headGlowGeo, headBulbMat);
+    headGlowL.position.set(0.64, 0.68, 2.22);
+    const headGlowR = new THREE.Mesh(headGlowGeo, headBulbMat);
+    headGlowR.position.set(-0.64, 0.68, 2.22);
+    lightsGroup.add(headGlowL, headGlowR);
+
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xaa0000 });
+    function createTailRing(xPos, yPos, radius) {
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(radius * 0.45, radius, 20), tailMat);
+      mesh.position.set(xPos, yPos, -2.26);
+      mesh.rotation.y = Math.PI;
+      lightsGroup.add(mesh);
+    }
+    createTailRing(0.63, 0.82, 0.095);
+    createTailRing(0.43, 0.82, 0.072);
+    createTailRing(-0.63, 0.82, 0.095);
+    createTailRing(-0.43, 0.82, 0.072);
+
+    const brakePointLight = new THREE.PointLight(0xff1111, 2, 8);
+    brakePointLight.position.set(0, 0.75, -2.5);
+    lightsGroup.add(brakePointLight);
+
+    lightBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      headlightsOn = !headlightsOn;
+      headSpotL.visible = headlightsOn;
+      headSpotR.visible = headlightsOn;
+      headGlowL.visible = headlightsOn;
+      headGlowR.visible = headlightsOn;
+      lightBtn.textContent = headlightsOn ? '💡 LIGHT: ON' : '💡 LIGHT: OFF';
+      lightBtn.classList.toggle('off', !headlightsOn);
+    });
+
+    new GLTFLoader().load(
+      './scene.gltf',
       (gltf) => {
         const model = gltf.scene;
-        
-        // モデルサイズを実車スケール（全長約4.6m）に自動正規化
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
         const scale = 4.6 / Math.max(size.x, size.y, size.z);
-        
         model.scale.setScalar(scale);
         model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-        
-        carContainer.add(model);
-        statusEl.textContent = '走行準備完了（横画面推奨）';
+        carBodyGroup.add(model);
+
+        model.updateMatrixWorld(true);
+        const candidates = [];
+        model.traverse((obj) => {
+          if (obj.isMesh || obj.isGroup) {
+            const n = obj.name.toLowerCase();
+            if (n.includes('wheel') || n.includes('tire') || n.includes('tyre') || n.includes('rim')) candidates.push(obj);
+          }
+        });
+        const topWheels = candidates.filter(o => !candidates.some(x => x !== o && x.children.includes(o)));
+        topWheels.forEach((w) => {
+          const wCenter = new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3());
+          const p = w.parent;
+          if (!p) return;
+          const lc = p.worldToLocal(wCenter.clone());
+          const sp = new THREE.Group();
+          sp.position.copy(lc);
+          p.add(sp);
+          const spin = new THREE.Group();
+          sp.add(spin);
+          w.position.sub(lc);
+          spin.add(w);
+          wheelSpinMeshes.push(spin);
+          if (wCenter.z > 0.2) frontSteerPivots.push(sp);
+        });
+        statusEl.textContent = '走行準備完了（ライト＆タイヤ連動）';
       },
       undefined,
-      (err) => {
-        statusEl.textContent = '車読込エラー: scene.gltfとtexturesを確認';
-        console.error(err);
-      }
+      () => { statusEl.textContent = '車ファイル未アップロード(scene.gltf)'; }
     );
 
-    // 5. タッチ＆キーボード操作入力
     const input = { left: false, right: false, gas: false, brake: false };
-
     function bindTouch(id, key) {
       const el = document.getElementById(id);
-      const onStart = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); };
-      const onEnd = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('active'); };
-      el.addEventListener('touchstart', onStart, { passive: false });
-      el.addEventListener('touchend', onEnd, { passive: false });
-      el.addEventListener('mousedown', onStart);
-      el.addEventListener('mouseup', onEnd);
-    }
-    bindTouch('btn-left', 'left');
-    bindTouch('btn-right', 'right');
-    bindTouch('btn-gas', 'gas');
-    bindTouch('btn-brake', 'brake');
-
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft' || e.key === 'a') input.left = true;
-      if (e.key === 'ArrowRight' || e.key === 'd') input.right = true;
-      if (e.key === 'ArrowUp' || e.key === 'w') input.gas = true;
-      if (e.key === 'ArrowDown' || e.key === 's') input.brake = true;
-    });
-    window.addEventListener('keyup', (e) => {
-      if (e.key === 'ArrowLeft' || e.key === 'a') input.left = false;
-      if (e.key === 'ArrowRight' || e.key === 'd') input.right = false;
-      if (e.key === 'ArrowUp' || e.key === 'w') input.gas = false;
-      if (e.key === 'ArrowDown' || e.key === 's') input.brake = false;
-    });
-
-    // 6. 車両挙動とメインループ
-    let speed = 0;       // m/s
-    let heading = 0;     // ラジアン
-    const maxSpeed = 45; // 約162 km/h
-
-    const clock = new THREE.Clock();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-
-      // 加減速
-      if (input.gas) {
-        speed += 14 * dt;
-      } else if (input.brake) {
-        speed -= 24 * dt;
-      } else {
-        speed *= 0.985; // 自然減速
-      }
-      speed = THREE.MathUtils.clamp(speed, -12, maxSpeed);
-
-      // ステアリング（速度が出ている時だけ曲がる）
-      if (Math.abs(speed) > 0.3) {
-        const turnDir = speed >= 0 ? 1 : -1;
-        if (input.left) heading += 1.6 * dt * turnDir;
-        if (input.right) heading -= 1.6 * dt * turnDir;
-      }
-
-      // 車両の位置・向き更新（+Z方向を車体前方として計算）
-      carContainer.rotation.y = heading;
-      carContainer.position.x += Math.sin(heading) * speed * dt;
-      carContainer.position.z += Math.cos(heading) * speed * dt;
-
-      // 追従カメラ（後方やや上からGT-Rを映す）
-      const camOffset = new THREE.Vector3(0, 2.3, -6.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), heading);
-      const targetCamPos = carContainer.position.clone().add(camOffset);
-      camera.position.lerp(targetCamPos, 0.15);
-      camera.lookAt(
-        carContainer.position.x + Math.sin(heading) * 5,
-        carContainer.position.y + 1.1,
-        carContainer.position.z + Math.cos(heading) * 5
-      );
-
-      // メーター表示更新
-      speedEl.textContent = `${Math.abs(Math.round(speed * 3.6))} km/h`;
-
-      // PLATEAU 3Dタイルの更新
-      camera.updateMatrixWorld();
-      tilesRenderer.update();
-
-      renderer.render(scene, camera);
-    }
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      tilesRenderer.setResolutionFromRenderer(camera, renderer);
-    });
-
-    animate();
-  </script>
-</body>
-</html>
+      const s = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); };
