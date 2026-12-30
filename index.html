@@ -1,4 +1,3 @@
-xml
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -50,48 +49,29 @@ const gnd=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000),new THREE.MeshStan
 gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
-const wheels=[],fronts=[];let steerWheel=null;
-let lightOn=true,vm=0,tr=null,snapped=false;
+const wheels=[],fronts=[];let steerWheel=null,lightOn=true,vm=0,tr=null,snapped=false;
 const vNames=['📷 VIEW: 後方','📷 VIEW: ボンネット','📷 VIEW: 車内'];
 
-// 国交省 PLATEAU 新宿区 3D都市モデル（純粋Three.js行列による水平化）
 (async()=>{
   try{
     const {TilesRenderer}=await import(['https:/','/esm.sh','/3d-tiles-renderer@0.4.7?deps=three@0.174.0'].join(''));
     const pUrl=['https:/','/plateau.geospatial.jp','/main/data/3d-tiles/bldg/13100_tokyo/13104_shinjuku-ku/low_resolution/tileset.json'].join('');
     const tg=new THREE.Group();scene.add(tg);
-    tr=new TilesRenderer(pUrl);
-    tr.errorTarget=12;
-    tr.setCamera(camera);
-    tr.setResolutionFromRenderer(camera,renderer);
+    tr=new TilesRenderer(pUrl);tr.errorTarget=12;tr.setCamera(camera);tr.setResolutionFromRenderer(camera,renderer);
     tg.add(tr.group);
-
-    // 東京都庁前（北緯35.6896, 東経139.6921）のENU（東・上・南）基底行列を作成して水平化
     const lat=THREE.MathUtils.degToRad(35.6896),lon=THREE.MathUtils.degToRad(139.6921);
     const up=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)).normalize();
     const east=new THREE.Vector3(-Math.sin(lon),Math.cos(lon),0).normalize();
     const south=new THREE.Vector3().crossVectors(east,up).normalize();
-    const R=6378137;
-    const origin=up.clone().multiplyScalar(R);
-    const basis=new THREE.Matrix4().makeBasis(east,up,south).setPosition(origin);
+    const basis=new THREE.Matrix4().makeBasis(east,up,south).setPosition(up.clone().multiplyScalar(6378137));
     tg.applyMatrix4(basis.invert());
-
     let cnt=0;
     tr.addEventListener('load-model',({scene:ts})=>{
-      cnt++;
-      ts.traverse(c=>{
-        if(c.isMesh){
-          c.material=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:0.45,metalness:0.15});
-        }
-      });
+      cnt++;ts.traverse(c=>{if(c.isMesh)c.material=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:0.45,metalness:0.15});});
       if(!snapped){
-        tg.updateMatrixWorld(true);
-        const b=new THREE.Box3().setFromObject(ts);
+        tg.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(ts);
         if(!b.isEmpty()&&(b.max.y-b.min.y)>4){
-          const c=b.getCenter(new THREE.Vector3());
-          tg.position.y-=b.min.y;
-          car.position.set(c.x+24,0,c.z);
-          snapped=true;
+          const c=b.getCenter(new THREE.Vector3());tg.position.y-=b.min.y;car.position.set(c.x+24,0,c.z);snapped=true;
         }
       }
       ms.textContent=`PLATEAU新宿 (${cnt}区画表示中)`;
@@ -103,14 +83,12 @@ const spL=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spL.position.set(0.64,0.
 const spR=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,24);
 body.add(spL,spL.target,spR,spR.target);
 
-// スクショから精密補正：内側ランプを外側へ寄せてR34の丸目4灯レンズに完全一致
 const tMat=new THREE.MeshBasicMaterial({color:0xaa0000}),tgMat=new THREE.MeshBasicMaterial({color:0xff2222,transparent:true,opacity:0});
 const tGrp=new THREE.Group();body.add(tGrp);
 const bLt=new THREE.PointLight(0xff1111,2.5,9);body.add(bLt);
 
 function mkTail(w,h,mz){
-  tGrp.clear();
-  const y=h*0.655,z=mz-0.01;
+  tGrp.clear();const y=h*0.655,z=mz-0.01;
   [[w*0.335,y,w*0.043],[w*0.235,y,w*0.034],[-w*0.335,y,w*0.043],[-w*0.235,y,w*0.034]].forEach(([x,py,r])=>{
     const rg=new THREE.Mesh(new THREE.RingGeometry(r*0.44,r,24),tMat);rg.position.set(x,py,z);rg.rotation.y=Math.PI;
     const gl=new THREE.Mesh(new THREE.CircleGeometry(r*1.25,24),tgMat);gl.position.set(x,py,z-0.004);gl.rotation.y=Math.PI;
@@ -128,12 +106,8 @@ let cd={w:1.8,h:1.36,maxZ:2.3,minZ:-2.3};
 new GLTFLoader(mgr).load('./scene.gltf',g=>{
   const m=g.scene,box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
   const sc=4.6/Math.max(sz.x,sz.y,sz.z);m.scale.setScalar(sc);m.position.set(-ct.x*sc,-box.min.y*sc,-ct.z*sc);body.add(m);
-  m.updateMatrixWorld(true);
-  const fb=new THREE.Box3().setFromObject(m);
-  cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};
-  mkTail(cd.w,cd.h,cd.minZ);
-
-  // タイヤ4輪とステアリングホイール（ハンドル）の自動検出・ピボット構築
+  m.updateMatrixWorld(true);const fb=new THREE.Box3().setFromObject(m);
+  cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};mkTail(cd.w,cd.h,cd.minZ);
   const wNodes=[],sNodes=[];
   m.traverse(o=>{
     const n=o.name.toLowerCase();
@@ -142,34 +116,22 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
       const wb=new THREE.Box3().setFromObject(o);
       if(!wb.isEmpty()){
         const wsz=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());
-        // 外側にあるタイヤ（X座標が車幅の25%以上外側）のみをタイヤとして抽出
-        if(Math.abs(wc.x)>cd.w*0.25 && wsz.y>0.3 && wsz.y<1.0)wNodes.push(o);
+        if(Math.abs(wc.x)>cd.w*0.25&&wsz.y>0.3&&wsz.y<1.0)wNodes.push(o);
       }
     }
   });
-
-  // 親と子が重複しないルートタイヤノードだけ抽出してピボット化
-  const rootWheels=wNodes.filter(o=>!wNodes.some(p=>p!==o && p.getObjectById(o.id)));
-  rootWheels.forEach(w=>{
-    const wb=new THREE.Box3().setFromObject(w),wc=wb.getCenter(new THREE.Vector3()),p=w.parent;if(!p)return;
-    const lc=p.worldToLocal(wc.clone());
-    const steerPiv=new THREE.Group();steerPiv.position.copy(lc);p.add(steerPiv);
-    const spinPiv=new THREE.Group();steerPiv.add(spinPiv);
-    p.remove(w);w.position.sub(lc);spinPiv.add(w);
-    wheels.push(spinPiv);
-    if(wc.z>0)fronts.push(steerPiv);
+  wNodes.filter(o=>!wNodes.some(p=>p!==o&&p.getObjectById(o.id))).forEach(w=>{
+    const wc=new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()),p=w.parent;if(!p)return;
+    const lc=p.worldToLocal(wc.clone()),sp=new THREE.Group();sp.position.copy(lc);p.add(sp);
+    const s=new THREE.Group();sp.add(s);p.remove(w);w.position.sub(lc);s.add(w);
+    wheels.push(s);if(wc.z>0)fronts.push(sp);
   });
-
-  // 車内ハンドルのピボット化
-  const rootSteer=sNodes.find(o=>!sNodes.some(p=>p!==o && p.getObjectById(o.id)));
-  if(rootSteer && rootSteer.parent){
-    const sb=new THREE.Box3().setFromObject(rootSteer),sc2=sb.getCenter(new THREE.Vector3()),p=rootSteer.parent;
-    const lc=p.worldToLocal(sc2.clone());
-    const piv=new THREE.Group();piv.position.copy(lc);piv.rotation.x=-0.38;p.add(piv);
-    p.remove(rootSteer);rootSteer.position.sub(lc);piv.add(rootSteer);
-    steerWheel=piv;
+  const rs=sNodes.find(o=>!sNodes.some(p=>p!==o&&p.getObjectById(o.id)));
+  if(rs&&rs.parent){
+    const sc2=new THREE.Box3().setFromObject(rs).getCenter(new THREE.Vector3()),p=rs.parent;
+    const lc=p.worldToLocal(sc2.clone()),piv=new THREE.Group();piv.position.copy(lc);piv.rotation.x=-0.38;p.add(piv);
+    p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
   }
-
   st.textContent=`R34 OK (輪:${wheels.length})`;
 },undefined,()=>{st.textContent='車読込ERR';});
 
@@ -186,12 +148,8 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
   const dt=Math.min(clk.getDelta(),0.05);
   v=THREE.MathUtils.clamp(inp.g?v+15*dt:inp.b?v-26*dt:v*0.985,-12,48);
   stA=THREE.MathUtils.lerp(stA,(inp.l?0.55:0)+(inp.r?-0.55:0),10*dt);
-
-  // 前輪ステアリング＆4輪タイヤ回転＆車内ハンドル回転
-  fronts.forEach(p=>p.rotation.y=stA);
-  wheels.forEach(w=>w.rotation.x+=(v*dt)/0.32);
+  fronts.forEach(p=>p.rotation.y=stA);wheels.forEach(w=>w.rotation.x+=(v*dt)/0.32);
   if(steerWheel)steerWheel.rotation.z=-stA*2.2;
-
   if(Math.abs(v)>0.3)hd+=(stA*2.8)*dt*(v>=0?1:-1);
   car.rotation.y=hd;car.position.x+=Math.sin(hd)*v*dt;car.position.z+=Math.cos(hd)*v*dt;
   body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-stA*(v/48)*0.06,8*dt);
@@ -199,6 +157,15 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
   tMat.color.setHex(inp.b?0xff3333:lightOn?0xaa0000:0x330000);
   tgMat.opacity=inp.b?0.85:lightOn?0.2:0;bLt.intensity=inp.b?22:lightOn?2.5:0;
   if(vm===0){
+    camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.2,-5.8).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.22);
+    camera.lookAt(car.position.x+Math.sin(hd)*6,car.position.y+1.0,car.position.z+Math.cos(hd)*6);
+  }else if(vm===1){
+    const p=car.position.clone().add(new THREE.Vector3(0,cd.h*0.72,cd.maxZ*0.18).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
+    camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*20,p.y-0.5,p.z+Math.cos(hd)*20);
+  }else{
+    const p=car.position.clone().add(new THREE.Vector3(-cd.w*0.21,cd.h*0.78,-0.15).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
+    camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*20,p.y-0.3,p.z+Math.cos(hd)*20);
+  }
 </script>
 </body>
 </html>
