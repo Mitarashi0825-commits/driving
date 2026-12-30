@@ -9,9 +9,9 @@ html
 * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
 body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #070b19; font-family: sans-serif; }
 #canvas-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
-#hud { position: absolute; top: 12px; left: 12px; color: #fff; background: rgba(0,0,0,0.65); padding: 8px 12px; border-radius: 8px; font-size: 12px; line-height: 1.5; pointer-events: none; z-index: 10; max-width: 210px; }
+#hud { position: absolute; top: 12px; left: 12px; color: #fff; background: rgba(0,0,0,0.65); padding: 8px 12px; border-radius: 8px; font-size: 12px; line-height: 1.5; pointer-events: none; z-index: 10; max-width: 220px; }
 #speedometer { font-size: 22px; font-weight: bold; color: #00e5ff; }
-#light-btn { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,229,255,0.25); border: 2px solid #00e5ff; color: #fff; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; z-index: 20; touch-action: manipulation; }
+#light-btn { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,229,255,0.25); border: 2px solid #00e5ff; color: #fff; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: bold; z-index: 20; touch-action: manipulation; }
 #light-btn.off { background: rgba(0,0,0,0.5); border-color: rgba(255,255,255,0.4); color: #aaa; }
 .controls { position: absolute; bottom: 20px; width: 100%; display: flex; justify-content: space-between; padding: 0 24px; pointer-events: none; z-index: 20; }
 .btn-group { display: flex; gap: 16px; pointer-events: auto; }
@@ -25,9 +25,8 @@ body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 <script type="importmap">
 {
   "imports": {
-    "three": "https://jsdelivr.net",
-    "three/addons/": "https://jsdelivr.net",
-    "3d-tiles-renderer": "https://jsdelivr.net"
+    "three": "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/"
   }
 }
 </script>
@@ -44,7 +43,6 @@ body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TilesRenderer } from '3d-tiles-renderer';
 
 const statusEl = document.getElementById('status');
 const speedEl = document.getElementById('speedometer');
@@ -52,37 +50,54 @@ const lightBtn = document.getElementById('light-btn');
 window.addEventListener('error', (e) => { statusEl.textContent = 'Err: ' + e.message; });
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070b19);
-scene.fog = new THREE.FogExp2(0x070b19, 0.0016);
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 1500);
+scene.background = new THREE.Color(0x091024);
+scene.fog = new THREE.FogExp2(0x091024, 0.0018);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.3, 1500);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
 document.getElementById('canvas-container').appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0x8899cc, 1.3));
-const dirLight = new THREE.DirectionalLight(0xddeeff, 1.6);
-dirLight.position.set(100, 200, 100);
+scene.add(new THREE.AmbientLight(0x99aadd, 1.4));
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
+dirLight.position.set(80, 160, 80);
 scene.add(dirLight);
-scene.add(new THREE.GridHelper(2000, 100, 0x00e5ff, 0x162038));
 
-const plateauBase = 'https://reearth.io';
-const plateauPath = '6d05db-33b7-4c0c-8c8f-6b2c2a3e8b1a/13104_shinjuku-ku_pref_2023_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json';
-const tilesGroup = new THREE.Group();
-scene.add(tilesGroup);
-const tilesRenderer = new TilesRenderer(plateauBase + plateauPath);
-tilesRenderer.errorTarget = 16;
-tilesRenderer.setCamera(camera);
-tilesRenderer.setResolutionFromRenderer(camera, renderer);
-tilesGroup.add(tilesRenderer.group);
+// 地面と道路グリッド（すぐに表示される）
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(4000, 4000),
+  new THREE.MeshStandardMaterial({ color: 0x0d1326, roughness: 0.9 })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+scene.add(new THREE.GridHelper(2000, 100, 0x00e5ff, 0x1b2847));
 
-const lat = THREE.MathUtils.degToRad(35.6896), lon = THREE.MathUtils.degToRad(139.6921), R = 6378137;
-const x = R * Math.cos(lat) * Math.cos(lon), y = R * Math.cos(lat) * Math.sin(lon), z = R * Math.sin(lat);
-tilesGroup.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(x, y, z).normalize(), new THREE.Vector3(0, 1, 0)));
-tilesGroup.position.set(0, -R - 38, 0);
+// PLATEAU 新宿3D都市モデルの読み込み
+(async () => {
+  try {
+    const modUrl = 'https://' + 'cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.7/build/index.module.js';
+    const { TilesRenderer } = await import(modUrl);
+    const plateauUrl = 'https://plateau.geospatial.jp/main/data/3d-tiles/bldg/13100_tokyo/13104_shinjuku-ku/low_resolution/tileset.json';
+    const tilesGroup = new THREE.Group();
+    scene.add(tilesGroup);
+    const tilesRenderer = new TilesRenderer(plateauUrl);
+    tilesRenderer.errorTarget = 16;
+    tilesRenderer.setCamera(camera);
+    tilesRenderer.setResolutionFromRenderer(camera, renderer);
+    tilesGroup.add(tilesRenderer.group);
 
+    const lat = THREE.MathUtils.degToRad(35.6896), lon = THREE.MathUtils.degToRad(139.6921), R = 6378137;
+    const x = R * Math.cos(lat) * Math.cos(lon), y = R * Math.cos(lat) * Math.sin(lon), z = R * Math.sin(lat);
+    tilesGroup.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(x, y, z).normalize(), new THREE.Vector3(0, 1, 0)));
+    tilesGroup.position.set(0, -R - 74, 0);
+    window._tilesRenderer = tilesRenderer;
+  } catch (e) {
+    console.warn('PLATEAU読込スキップ:', e);
+  }
+})();
+
+// 車両コンテナ・ライト・タイヤ
 const carContainer = new THREE.Group();
 scene.add(carContainer);
 const carBodyGroup = new THREE.Group();
@@ -90,11 +105,12 @@ carContainer.add(carBodyGroup);
 const wheelSpinMeshes = [], frontSteerPivots = [];
 let headlightsOn = true;
 
+// ライト（ヘッドライト＆R34丸目4灯テール）
 const lightsGroup = new THREE.Group();
 carBodyGroup.add(lightsGroup);
-const headSpotL = new THREE.SpotLight(0xdbeafe, 45, 70, Math.PI / 5, 0.45, 1.2);
+const headSpotL = new THREE.SpotLight(0xdbeafe, 60, 80, Math.PI / 5, 0.45, 1.1);
 headSpotL.position.set(0.62, 0.68, 2.15); headSpotL.target.position.set(0.62, 0.0, 22);
-const headSpotR = new THREE.SpotLight(0xdbeafe, 45, 70, Math.PI / 5, 0.45, 1.2);
+const headSpotR = new THREE.SpotLight(0xdbeafe, 60, 80, Math.PI / 5, 0.45, 1.1);
 headSpotR.position.set(-0.62, 0.68, 2.15); headSpotR.target.position.set(-0.62, 0.0, 22);
 lightsGroup.add(headSpotL, headSpotL.target, headSpotR, headSpotR.target);
 
@@ -111,7 +127,7 @@ function createTailRing(xPos, yPos, r) {
 }
 createTailRing(0.63, 0.82, 0.095); createTailRing(0.43, 0.82, 0.072);
 createTailRing(-0.63, 0.82, 0.095); createTailRing(-0.43, 0.82, 0.072);
-const brakePointLight = new THREE.PointLight(0xff1111, 2, 8);
+const brakePointLight = new THREE.PointLight(0xff1111, 2.5, 8);
 brakePointLight.position.set(0, 0.75, -2.5);
 lightsGroup.add(brakePointLight);
 
@@ -123,9 +139,40 @@ lightBtn.addEventListener('click', (e) => {
   lightBtn.classList.toggle('off', !headlightsOn);
 });
 
-statusEl.textContent = '街表示OK・車読込中...';
+// 仮のR34風ベース車両（scene.gltf未アップロードでもすぐ走れる）
+const tempCarGroup = new THREE.Group();
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.6, roughness: 0.25 });
+const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.62, 4.5), bodyMat);
+lowerBody.position.y = 0.62;
+const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.48, 2.1), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.1 }));
+cabin.position.set(0, 1.12, -0.15);
+const wing = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.06, 0.24), bodyMat);
+wing.position.set(0, 1.16, -2.05);
+tempCarGroup.add(lowerBody, cabin, wing);
 
+const wheelGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.26, 18);
+wheelGeo.rotateZ(Math.PI / 2);
+const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+[
+  [0.86, 0.33, 1.38, true], [-0.86, 0.33, 1.38, true],
+  [0.86, 0.33, -1.38, false], [-0.86, 0.33, -1.38, false]
+].forEach(([wx, wy, wz, isFront]) => {
+  const sp = new THREE.Group(); sp.position.set(wx, wy, wz);
+  const spin = new THREE.Group();
+  const wm = new THREE.Mesh(wheelGeo, wheelMat);
+  spin.add(wm); sp.add(spin); tempCarGroup.add(sp);
+  wheelSpinMeshes.push(spin);
+  if (isFront) frontSteerPivots.push(sp);
+});
+carBodyGroup.add(tempCarGroup);
+statusEl.textContent = '走行可能（ACCELで発進）';
+
+// 本物のR34 GT-R(scene.gltf)があれば自動で差し替え
 new GLTFLoader().load('./scene.gltf', (gltf) => {
+  carBodyGroup.remove(tempCarGroup);
+  wheelSpinMeshes.length = 0;
+  frontSteerPivots.length = 0;
+
   const model = gltf.scene;
   const box = new THREE.Box3().setFromObject(model);
   const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
@@ -147,42 +194,4 @@ new GLTFLoader().load('./scene.gltf', (gltf) => {
     const wCenter = new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3());
     const p = w.parent; if (!p) return;
     const lc = p.worldToLocal(wCenter.clone());
-    const sp = new THREE.Group(); sp.position.copy(lc); p.add(sp);
-    const spin = new THREE.Group(); sp.add(spin);
-    w.position.sub(lc); spin.add(w);
-    wheelSpinMeshes.push(spin);
-    if (wCenter.z > 0.2) frontSteerPivots.push(sp);
-  });
-  statusEl.textContent = 'R34 GT-R 走行準備完了！';
-}, undefined, () => {
-  statusEl.textContent = '車未配置(scene.gltfをUPしてください)';
-});
-
-const input = { left: false, right: false, gas: false, brake: false };
-function bindTouch(id, key) {
-  const el = document.getElementById(id);
-  const s = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); };
-  const u = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('active'); };
-  el.addEventListener('touchstart', s, { passive: false }); el.addEventListener('touchend', u, { passive: false });
-  el.addEventListener('mousedown', s); el.addEventListener('mouseup', u);
-}
-bindTouch('btn-left', 'left'); bindTouch('btn-right', 'right');
-bindTouch('btn-gas', 'gas'); bindTouch('btn-brake', 'brake');
-
-let speed = 0, heading = 0, steerAngle = 0;
-const clock = new THREE.Clock();
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  if (input.gas) speed += 15 * dt;
-  else if (input.brake) speed -= 26 * dt;
-  else speed *= 0.985;
-  speed = THREE.MathUtils.clamp(speed, -12, 48);
-
-  const targetSteer = (input.left ? 0.55 : 0) + (input.right ? -0.55 : 0);
-  steerAngle = THREE.MathUtils.lerp(steerAngle, targetSteer, 10 * dt);
-  for (const p of frontSteerPivots) p.rotation.y = steerAngle;
-  for (const w of wheelSpinMeshes) w.rotation.x += (speed * dt) / 0.33;
-
-  if (Math.abs(speed) > 0.3) heading += (steerAngle * 2.8) * dt * (speed >= 0 ? 1 : -1);
-  carContainer.rotation.y = heading;
+    const sp = new THREE.Group(); sp.position
