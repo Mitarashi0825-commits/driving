@@ -76,7 +76,7 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
   ms.textContent='新宿実測データ 通信中...';
   const lat0=35.6896,lon0=139.6921;
   const toXZ=(la,lo)=>new Array((lo-lon0)*111320*Math.cos(lat0*Math.PI/180),-(la-lat0)*110540);
-  const q=`[out:json][timeout:25];(way["highway"~"motorway|trunk|primary|secondary|tertiary|residential"](35.6845,139.6860,35.6950,139.7000);way["building"](35.6850,139.6870,35.6945,139.6990););out body;>;out skel qt;`;
+  const q='[out:json][timeout:25];(way["highway"~"motorway|trunk|primary|secondary|tertiary|residential"](35.6845,139.6860,35.6950,139.7000);way["building"](35.6850,139.6870,35.6945,139.6990););out body;>;out skel qt;';
   const eps=new Array('https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter');
   let data=null;
   for(const ep of eps){try{const r=await fetch(ep,{method:'POST',body:q});if(r.ok){data=await r.json();break;}}catch(e){}}
@@ -126,6 +126,7 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
       bldgCnt++;
       const p0=get(pts,0),shp=new THREE.Shape();shp.moveTo(get(p0,0),-get(p0,1));
       for(let i=1;i<pts.length;i++){const pi=get(pts,i);shp.lineTo(get(pi,0),-get(pi,1));}
+      const lv=parseFloat(e.tags['building:levels'])||0,ht=parseFloat(e.tags.height)||(lv>0?lv*3.8:16+Math.abs(Math.sin(bldgCnt))*48);
 const spL=new THREE.SpotLight(0xe0f2fe,95,120,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,28);
 const spR=new THREE.SpotLight(0xe0f2fe,95,120,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,28);
 body.add(spL,spL.target,spR,spR.target);
@@ -215,7 +216,7 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
     const p=car.position.clone().add(new THREE.Vector3(-cd.w*0.21,cd.h*0.86,0.06).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*28,p.y-1.6,p.z+Math.cos(hd)*28);
   }
-  spd.textContent=`${Math.abs(Math.round(v*3.6))} km/h`;
+  spd.textContent=Math.abs(Math.round(v*3.6))+' km/h';
   renderer.render(scene,camera);
 })();
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);};
@@ -223,4 +224,3 @@ onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix
 </script>
 </body>
 </html>
-      const lv=parseFloat(e.tags['building:levels'])||0,ht=parseFloat(e.tags.height)||(lv>0?lv*3.8:16+Math.abs(Math.sin(bldgCnt))*48);
