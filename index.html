@@ -3,26 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tokyo Shinjuku Real Drive</title>
+<title>Tokyo Real Drive</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
-body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#040710;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#040812;font-family:sans-serif}
 #c{position:fixed;inset:0}
-#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(6,10,20,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);padding:10px 14px;border-radius:12px;font-size:11px;z-index:10;max-width:230px}
-#spd{font-size:24px;font-weight:800;color:#00e5ff;letter-spacing:.5px;text-shadow:0 0 10px rgba(0,229,255,.5)}
+#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.72);padding:8px 12px;border-radius:10px;font-size:11px;z-index:10;max-width:240px}
+#spd{font-size:22px;font-weight:bold;color:#00e5ff}
 .top{position:fixed;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:20}
-.tb{background:rgba(10,18,36,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1.5px solid #00e5ff;color:#fff;padding:7px 13px;border-radius:20px;font-size:12px;font-weight:bold;box-shadow:0 4px 12px rgba(0,0,0,.5)}
-.ctrls{position:fixed;bottom:22px;width:100%;display:flex;justify-content:space-between;padding:0 24px;z-index:20;pointer-events:none}
+.tb{background:rgba(0,229,255,.25);border:2px solid #00e5ff;color:#fff;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:bold}
+.ctrls{position:fixed;bottom:20px;width:100%;display:flex;justify-content:space-between;padding:0 24px;z-index:20;pointer-events:none}
 .grp{display:flex;gap:16px;pointer-events:auto}
-.btn{width:68px;height:68px;border-radius:50%;background:rgba(15,23,42,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:2px solid rgba(255,255,255,.75);color:#fff;font-size:22px;font-weight:bold;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 15px rgba(0,0,0,.5)}
-.on{background:rgba(0,229,255,.45);border-color:#00e5ff;transform:scale(.95)}
-.ped{width:76px;height:76px;border-radius:16px;font-size:14px;letter-spacing:.5px}
+.btn{width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid #fff;color:#fff;font-size:22px;font-weight:bold;display:flex;align-items:center;justify-content:center}
+.on{background:rgba(0,229,255,.5);border-color:#00e5ff}
+.ped{width:76px;height:76px;border-radius:16px;font-size:15px}
 #gas{border-color:#00e676}#brk{border-color:#ff5252}
 </style>
 </head>
 <body>
 <div id="c"></div>
-<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="ms">新宿大通り 構築中...</div></div>
+<div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="ms">新宿大通り 準備中...</div></div>
 <div class="top">
   <button class="tb" id="lb">💡 LIGHT: ON</button>
   <button class="tb" id="vb">📷 VIEW: 後方</button>
@@ -34,38 +34,40 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </div>
 <script type="module">
 const st=document.getElementById('st'),ms=document.getElementById('ms'),spd=document.getElementById('spd'),lb=document.getElementById('lb'),vb=document.getElementById('vb'),tb=document.getElementById('tb');
+window.onerror=(msg)=>{st.textContent='ERR: '+msg;};
 
-const proto='https:'+'//';
-const cdn=proto+'esm.sh'+'/three@0.174.0';
+const host='esm'+'.sh';
+const pkg='/three'+'@0.174.0';
+const cdn=location.protocol+'//'+host+pkg;
 const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 const {RoomEnvironment}=await import(cdn+'/examples/jsm/environments/RoomEnvironment.js');
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x050812);
-scene.fog=new THREE.FogExp2(0x050812,0.0016);
+scene.background=new THREE.Color(0x050914);
+scene.fog=new THREE.FogExp2(0x050914,0.0014);
 
-const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,3000);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,3500);
+const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.28;
+renderer.toneMappingExposure=1.25;
 document.getElementById('c').appendChild(renderer.domElement);
 
 const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
-scene.environmentIntensity=0.8;
+scene.environmentIntensity=0.85;
 
-const hemi=new THREE.HemisphereLight(0x475569,0x0f172a,0.95);
+const hemi=new THREE.HemisphereLight(0x64748b,0x0f172a,1.2);
 scene.add(hemi);
-const dl=new THREE.DirectionalLight(0xe2e8f0,1.2);
-dl.position.set(220,480,180);
+const dl=new THREE.DirectionalLight(0xe2e8f0,1.4);
+dl.position.set(200,500,200);
 scene.add(dl);
 
 const gnd=new THREE.Mesh(
   new THREE.PlaneGeometry(8000,8000),
-  new THREE.MeshStandardMaterial({color:0x080b12,roughness:0.25,metalness:0.4})
+  new THREE.MeshStandardMaterial({color:0x090d16,roughness:0.25,metalness:0.35})
 );
 gnd.rotation.x=-Math.PI/2;
 scene.add(gnd);
@@ -80,84 +82,64 @@ function mkTex(w,h,fn,rx,ry){
 }
 
 const mainRoadTex=mkTex(512,512,(g,w,h)=>{
-  g.fillStyle='#161a24';g.fillRect(0,0,w,h);
-  for(let i=0;i<3500;i++){
-    g.fillStyle=Math.random()>0.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.22)';
+  g.fillStyle='#161b26';g.fillRect(0,0,w,h);
+  for(let i=0;i<2800;i++){
+    g.fillStyle=Math.random()>0.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.2)';
     g.fillRect(Math.random()*w,Math.random()*h,2,2);
   }
-  const tracks=new Array(65,155,355,445);
-  tracks.forEach(x=>{g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x-18,0,36,h);});
+  const trk=new Array(65,155,355,445);
+  for(let i=0;i<trk.length;i++){g.fillStyle='rgba(0,0,0,.28)';g.fillRect(trk[i]-18,0,36,h);}
   g.fillStyle='#f8fafc';g.fillRect(14,0,6,h);g.fillRect(w-20,0,6,h);
   g.fillStyle='#f8fafc';g.fillRect(w/2-24,0,5,h);g.fillRect(w/2+19,0,5,h);
   g.fillStyle='#e2e8f0';
-  for(let y=20;y<h;y+=96){
-    g.fillRect(115,y,5,46);
-    g.fillRect(392,y,5,46);
-  }
+  for(let y=20;y<h;y+=96){g.fillRect(115,y,5,46);g.fillRect(392,y,5,46);}
   g.fillStyle='rgba(248,250,252,.85)';
-  const drawArrow=(cx,cy,dir)=>{
+  const arrow=(cx,cy,dir)=>{
     g.save();g.translate(cx,cy);if(dir<0)g.rotate(Math.PI);
     g.fillRect(-4,-24,8,48);
     g.beginPath();g.moveTo(0,-42);g.lineTo(-16,-20);g.lineTo(16,-20);g.closePath();g.fill();
     g.restore();
   };
-  drawArrow(65,160,1);drawArrow(165,380,1);
-  drawArrow(347,160,-1);drawArrow(447,380,-1);
+  arrow(65,160,1);arrow(165,380,1);arrow(347,160,-1);arrow(447,380,-1);
 },1,1);
 
 const subRoadTex=mkTex(256,256,(g,w,h)=>{
-  g.fillStyle='#181c26';g.fillRect(0,0,w,h);
-  g.fillStyle='#cbd5e1';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
-  g.fillStyle='#facc15';g.fillRect(w/2-2,20,4,88);
+  g.fillStyle='#1b212e';g.fillRect(0,0,w,h);
+  g.fillStyle='#f8fafc';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
+  g.fillStyle='#facc15';g.fillRect(w/2-2,18,4,92);
 },1,1);
 
-const texSkyscraper=mkTex(512,512,(g,w,h)=>{
-  g.fillStyle='#070b14';g.fillRect(0,0,w,h);
+const texGlass=mkTex(512,512,(g,w,h)=>{
+  g.fillStyle='#081020';g.fillRect(0,0,w,h);
   for(let y=4;y<h;y+=10){
-    g.fillStyle='#111827';g.fillRect(0,y,w,2);
+    g.fillStyle='#1e293b';g.fillRect(0,y,w,2);
     for(let x=4;x<w;x+=8){
       const r=Math.random();
-      if(r>0.38){
-        g.fillStyle=r>0.86?'#ffffff':r>0.68?'#bae6fd':r>0.52?'#fef08a':'#334155';
-        g.fillRect(x,y+2,5,6);
-      }
+      if(r>0.35){g.fillStyle=r>0.85?'#ffffff':r>0.65?'#7dd3fc':r>0.48?'#fef08a':'#334155';g.fillRect(x,y+2,5,6);}
     }
   }
 },0.04,0.04);
 
-const texKabukicho=mkTex(512,512,(g,w,h)=>{
-  g.fillStyle='#0a0914';g.fillRect(0,0,w,h);
+const texKabuki=mkTex(512,512,(g,w,h)=>{
+  g.fillStyle='#0c0b16';g.fillRect(0,0,w,h);
   for(let y=6;y<h;y+=14){
     for(let x=6;x<w;x+=12){
-      if(Math.random()>0.3){
-        g.fillStyle=Math.random()>0.5?'#fef9c3':'#e0f2fe';
-        g.fillRect(x,y,8,9);
-      }
+      if(Math.random()>0.3){g.fillStyle=Math.random()>0.5?'#fef08a':'#bae6fd';g.fillRect(x,y,8,9);}
     }
   }
   const cols=new Array('#facc15','#ef4444','#ffffff','#00e5ff','#ec4899','#22c55e');
   for(let i=0;i<6;i++){
     const bx=24+i*80,by=20+(i%3)*140;
-    g.fillStyle=cols[i%cols.length];
-    g.fillRect(bx,by,42,110);
+    g.fillStyle=cols[i];g.fillRect(bx,by,42,110);
     g.fillStyle='#111827';
     for(let ty=by+12;ty<by+95;ty+=22)g.fillRect(bx+8,ty,26,12);
   }
 },0.045,0.045);
 
-const mSkyscraper=new THREE.MeshStandardMaterial({
-  map:texSkyscraper,emissiveMap:texSkyscraper,emissive:new THREE.Color(0xe0f2fe),emissiveIntensity:1.25,
-  roughness:0.15,metalness:0.8
-});
-const mKabukicho=new THREE.MeshStandardMaterial({
-  map:texKabukicho,emissiveMap:texKabukicho,emissive:new THREE.Color(0xffffff),emissiveIntensity:1.55,
-  roughness:0.25,metalness:0.45
-});
-
-const signColors=new Array(0xfacc15,0x22c55e,0xffffff,0xef4444,0x00e5ff);
-const signMats=signColors.map(c=>new THREE.MeshStandardMaterial({
-  color:c,emissive:c,emissiveIntensity:1.85,roughness:0.2
-}));
+const mGlass=new THREE.MeshStandardMaterial({map:texGlass,emissiveMap:texGlass,emissive:new THREE.Color(0xe0f2fe),emissiveIntensity:1.2,roughness:0.15,metalness:0.8});
+const mKabuki=new THREE.MeshStandardMaterial({map:texKabuki,emissiveMap:texKabuki,emissive:new THREE.Color(0xffffff),emissiveIntensity:1.5,roughness:0.25,metalness:0.45});
+const signCols=new Array(0xfacc15,0x22c55e,0xffffff,0xef4444,0x00e5ff);
+const signMats=signCols.map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:1.8,roughness:0.2}));
 
 const walkMat=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:0.75});
 const crossMat=new THREE.MeshStandardMaterial({color:0xf1f5f9,roughness:0.35});
@@ -177,17 +159,17 @@ const sigBlu=new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,em
   const lat0=35.6915,lon0=139.6995;
   const toXZ=(la,lo)=>({x:(lo-lon0)*111320*Math.cos(lat0*Math.PI/180),z:-(la-lat0)*110540});
   const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A25%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%7Cresidential%22%5D(35.6860%2C139.6920%2C35.6970%2C139.7070)%3Bway%5B%22building%22%5D(35.6865%2C139.6925%2C35.6965%2C139.7065)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
-  const api1=proto+'overpass-api.de'+'/api/interpreter';
-  const api2=proto+'overpass.kumi.systems'+'/api/interpreter';
+  const u1=location.protocol+'//overpass-api'+'.de/api/interpreter';
+  const u2=location.protocol+'//overpass.kumi'+'.systems/api/interpreter';
   let data=null;
-  try{const r=await fetch(api1,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
-  if(!data){try{const r=await fetch(api2,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
+  try{const r=await fetch(u1,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
+  if(!data){try{const r=await fetch(u2,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
   if(!data){ms.textContent='地図取得失敗';return;}
   const nodes=new Map();
   data.elements.forEach(e=>{if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));});
 
   let roadCnt=0,bldgCnt=0,propIdx=0;
-  const mainSegments=new Array();
+  const mainSegs=new Array();
 
   data.elements.forEach(e=>{
     if(e.type!=='way'||!e.nodes||e.nodes.length<2)return;
@@ -201,6 +183,15 @@ const sigBlu=new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,em
       let prev=null;
       pts.forEach(pt=>{
         if(prev){
+          const dx=pt.x-prev.x,dz=pt.z-prev.z,len=Math.hypot(dx,dz);
+          if(len>=1.0){
+            const ang=Math.atan2(dx,dz),mx=(prev.x+pt.x)/2,mz=(prev.z+pt.z)/2;
+            const baseTex=(isMain||hw==='secondary')?mainRoadTex:subRoadTex;
+            const tex=baseTex.clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/18));
+            const seg=new THREE.Mesh(
+              new THREE.PlaneGeometry(w,len+1.0),
+              new THREE.MeshStandardMaterial({map:tex,roughness:0.18,metalness:0.35})
+            );
 </script>
 </body>
 </html>
