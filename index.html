@@ -9,9 +9,10 @@ html
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#070d1f;font-family:sans-serif}
 #c{width:100%;height:100%;position:fixed;inset:0}
-#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;line-height:1.4;z-index:10;max-width:225px}
+#hud{position:fixed;top:12px;left:12px;color:#fff;background:rgba(0,0,0,.65);padding:8px 12px;border-radius:8px;font-size:11px;line-height:1.4;z-index:10;max-width:210px}
 #spd{font-size:22px;font-weight:bold;color:#00e5ff}
-#lbtn{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,229,255,.25);border:2px solid #00e5ff;color:#fff;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:bold;z-index:20}
+.top-btns{position:fixed;top:12px;right:12px;display:flex;flex-direction:column;gap:8px;z-index:20}
+.tbtn{background:rgba(0,229,255,.25);border:2px solid #00e5ff;color:#fff;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:bold;text-align:center}
 .ctrls{position:fixed;bottom:20px;width:100%;display:flex;justify-content:space-between;padding:0 24px;z-index:20;pointer-events:none}
 .grp{display:flex;gap:16px;pointer-events:auto}
 .btn{width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid #fff;color:#fff;font-size:22px;font-weight:bold;display:flex;align-items:center;justify-content:center}
@@ -23,13 +24,17 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <body>
 <div id="c"></div>
 <div id="hud"><div id="spd">0 km/h</div><div id="st">R34 読込中...</div><div id="mapst">新宿ビル群 読込中...</div></div>
-<button id="lbtn">💡 LIGHT: ON</button>
+<div class="top-btns">
+  <button class="tbtn" id="lbtn">💡 LIGHT: ON</button>
+  <button class="tbtn" id="vbtn">📷 VIEW: 後方</button>
+</div>
 <div class="ctrls">
   <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
   <div class="grp"><div class="btn ped" id="brk">BRAKE</div><div class="btn ped" id="gas">ACCEL</div></div>
 </div>
 <script type="module">
-const st=document.getElementById('st'),mapst=document.getElementById('mapst'),spd=document.getElementById('spd'),lbtn=document.getElementById('lbtn');
+const st=document.getElementById('st'),mapst=document.getElementById('mapst'),spd=document.getElementById('spd');
+const lbtn=document.getElementById('lbtn'),vbtn=document.getElementById('vbtn');
 
 const cdn=['https:/','/esm.sh','/three@0.174.0'].join('');
 const THREE=await import(cdn);
@@ -37,90 +42,120 @@ const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x091229);
-scene.fog=new THREE.FogExp2(0x091229,0.0005);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.3,5000);
+scene.fog=new THREE.FogExp2(0x091229,0.00035);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,15000);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.getElementById('c').appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0xcbd5e1,2.2));
-const dl=new THREE.DirectionalLight(0xffffff,2.5);dl.position.set(150,350,150);scene.add(dl);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:0x0f172a}));
+scene.add(new THREE.AmbientLight(0xcbd5e1,2.4));
+const dl=new THREE.DirectionalLight(0xffffff,2.6);dl.position.set(200,500,200);scene.add(dl);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),new THREE.MeshStandardMaterial({color:0x0f172a}));
 ground.rotation.x=-Math.PI/2;scene.add(ground);
-scene.add(new THREE.GridHelper(4000,200,0x00e5ff,0x1e293b));
+scene.add(new THREE.GridHelper(6000,300,0x00e5ff,0x1e293b));
 
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
 const wheels=[],fronts=[];
-let lightOn=true;
+let lightOn=true,viewMode=0;
+const viewNames=['📷 VIEW: 後方','📷 VIEW: ボンネット','📷 VIEW: 車内'];
 
-// PLATEAU 新宿3D都市モデル（実ビルメッシュの足元に合わせて自動配置）
+// PLATEAU 新宿3D都市モデル（WGS84回転行列＋地上スナップ）
 let tilesRenderer=null;
 let snapped=false;
 (async()=>{
   try{
     const tilesMod=['https:/','/esm.sh','/3d-tiles-renderer@0.4.7?deps=three@0.174.0'].join('');
-    const {TilesRenderer}=await import(tilesMod);
+    const {TilesRenderer,WGS84_ELLIPSOID}=await import(tilesMod);
     const pUrl=['https:/','/plateau.geospatial.jp','/main/data/3d-tiles/bldg/13100_tokyo/13104_shinjuku-ku/low_resolution/tileset.json'].join('');
     const tg=new THREE.Group();scene.add(tg);
     tilesRenderer=new TilesRenderer(pUrl);
-    tilesRenderer.errorTarget=12;
+    tilesRenderer.errorTarget=16;
     tilesRenderer.setCamera(camera);
     tilesRenderer.setResolutionFromRenderer(camera,renderer);
     tg.add(tilesRenderer.group);
 
+    // 新宿駅西口付近の緯度経度で水平化
     const lat=THREE.MathUtils.degToRad(35.6915),lon=THREE.MathUtils.degToRad(139.6960);
-    const up=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)).normalize();
-    tg.quaternion.setFromUnitVectors(up,new THREE.Vector3(0,1,0));
-    tg.position.set(0,-6378200,0);
+    const mat=new THREE.Matrix4();
+    if(WGS84_ELLIPSOID && WGS84_ELLIPSOID.getRotationMatrixFromAzimuthElevationRoll){
+      WGS84_ELLIPSOID.getEastNorthUpFrame(lat,lon,0,mat);
+      mat.invert();
+      tg.applyMatrix4(mat);
+    }else{
+      const up=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)).normalize();
+      tg.quaternion.setFromUnitVectors(up,new THREE.Vector3(0,1,0));
+      tg.position.set(0,-6378137,0);
+    }
 
     let count=0;
     tilesRenderer.addEventListener('load-model',({scene:tileScene})=>{
       count++;
       tileScene.traverse(c=>{
         if(c.isMesh){
-          c.material=new THREE.MeshStandardMaterial({color:0xdbeafe,roughness:0.4,metalness:0.2});
+          c.material=new THREE.MeshStandardMaterial({color:0xdbeafe,roughness:0.45,metalness:0.15});
         }
       });
       if(!snapped){
         tg.updateMatrixWorld(true);
         const b=new THREE.Box3().setFromObject(tileScene);
-        if(!b.isEmpty() && (b.max.y-b.min.y)>5){
+        if(!b.isEmpty() && (b.max.y-b.min.y)>3){
           const c=b.getCenter(new THREE.Vector3());
           tg.position.y -= b.min.y;
-          car.position.set(c.x+20,0,c.z);
+          car.position.set(c.x+25,0,c.z);
           snapped=true;
         }
       }
       mapst.textContent=`新宿ビル表示中 (${count}区画)`;
     });
-  }catch(e){mapst.textContent='街エラー:'+e.message;}
+  }catch(e){mapst.textContent='街読込失敗:'+e.message;}
 })();
 
 const spL=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,24);
 const spR=new THREE.SpotLight(0xe0f2fe,70,90,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,24);
 body.add(spL,spL.target,spR,spR.target);
 
-// 外側に寄せた丸目4灯テールランプ（ブレーキ連動で明るく発光）
+// 丸目4灯テールランプ（車体サイズ読込後に後端へ自動フィット）
 const tailMat=new THREE.MeshBasicMaterial({color:0xaa0000});
 const tailGlowMat=new THREE.MeshBasicMaterial({color:0xff2222,transparent:true,opacity:0});
-[[0.68,0.81,0.088],[0.49,0.81,0.068],[-0.68,0.81,0.088],[-0.49,0.81,0.068]].forEach(([x,y,r])=>{
-  const ring=new THREE.Mesh(new THREE.RingGeometry(r*0.42,r,24),tailMat);
-  ring.position.set(x,y,-2.23);ring.rotation.y=Math.PI;
-  const glow=new THREE.Mesh(new THREE.CircleGeometry(r*1.25,24),tailGlowMat);
-  glow.position.set(x,y,-2.235);glow.rotation.y=Math.PI;
-  body.add(ring,glow);
-});
+const tailGroup=new THREE.Group();
+body.add(tailGroup);
 const brkLight=new THREE.PointLight(0xff1111,2.5,9);brkLight.position.set(0,0.80,-2.5);body.add(brkLight);
+
+function buildTaillights(w,h,minZ){
+  tailGroup.clear();
+  const y=h*0.58;
+  const z=minZ-0.015;
+  const outerX=w*0.36;
+  const innerX=w*0.24;
+  const outerR=w*0.046;
+  const innerR=w*0.036;
+  [[outerX,y,outerR],[innerX,y,innerR],[-outerX,y,outerR],[-innerX,y,innerR]].forEach(([x,py,r])=>{
+    const ring=new THREE.Mesh(new THREE.RingGeometry(r*0.42,r,24),tailMat);
+    ring.position.set(x,py,z);ring.rotation.y=Math.PI;
+    const glow=new THREE.Mesh(new THREE.CircleGeometry(r*1.3,24),tailGlowMat);
+    glow.position.set(x,py,z-0.005);glow.rotation.y=Math.PI;
+    tailGroup.add(ring,glow);
+  });
+  brkLight.position.set(0,y,z-0.3);
+}
+buildTaillights(1.8,1.36,-2.25);
+
 lbtn.onclick=()=>{lightOn=!lightOn;spL.visible=spR.visible=lightOn;lbtn.textContent=lightOn?'💡 LIGHT: ON':'💡 LIGHT: OFF';};
+vbtn.onclick=()=>{viewMode=(viewMode+1)%3;vbtn.textContent=viewNames[viewMode];};
 
 const manager=new THREE.LoadingManager();
 manager.setURLModifier(url=>url.replace('./textures/','./').replace('textures/',''));
 
+let carDim={w:1.8,h:1.36,maxZ:2.3,minZ:-2.3};
 new GLTFLoader(manager).load('./scene.gltf',g=>{
   const m=g.scene,box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
   const sc=4.6/Math.max(sz.x,sz.y,sz.z);m.scale.setScalar(sc);m.position.set(-ct.x*sc,-box.min.y*sc,-ct.z*sc);body.add(m);
   m.updateMatrixWorld(true);
+  const fBox=new THREE.Box3().setFromObject(m);
+  carDim={w:fBox.max.x-fBox.min.x,h:fBox.max.y-fBox.min.y,maxZ:fBox.max.z,minZ:fBox.min.z};
+  buildTaillights(carDim.w,carDim.h,carDim.minZ);
+
   const cands=[];
   m.traverse(o=>{if((o.isMesh||o.isGroup)&&/wheel|tire|tyre|rim/i.test(o.name))cands.push(o);});
   cands.filter(o=>!cands.some(x=>x!==o&&x.children.includes(o))).forEach(w=>{
@@ -160,14 +195,10 @@ let v=0,hd=0,stA=0;const clk=new THREE.Clock();
     brkLight.intensity=lightOn?2.5:0;
   }
 
-  camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.25,-6).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.2);
-  camera.lookAt(car.position.x+Math.sin(hd)*5,car.position.y+1.05,car.position.z+Math.cos(hd)*5);
-  spd.textContent=`${Math.abs(Math.round(v*3.6))} km/h`;
-  camera.updateMatrixWorld();
-  if(tilesRenderer)tilesRenderer.update();
-  renderer.render(scene,camera);
-})();
-onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(tilesRenderer)tilesRenderer.setResolutionFromRenderer(camera,renderer);};
-</script>
-</body>
-</html>
+  // カメラ視点（0: 後方, 1: ボンネット, 2: 右ハンドル車内）
+  if(viewMode===0){
+    camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.2,-5.8).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.22);
+    camera.lookAt(car.position.x+Math.sin(hd)*6,car.position.y+1.0,car.position.z+Math.cos(hd)*6);
+  }else if(viewMode===1){
+    const pos=car.position.clone().add(new THREE.Vector3(0,carDim.h*0.72,carDim.maxZ*0.18).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
+    camera.position.copy(pos);
