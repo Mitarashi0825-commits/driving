@@ -34,7 +34,9 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </div>
 <script type="module">
 const st=document.getElementById('st'),ms=document.getElementById('ms'),spd=document.getElementById('spd'),lb=document.getElementById('lb'),vb=document.getElementById('vb'),tb=document.getElementById('tb');
-const cdn='https://esm.sh';
+
+const proto='https:'+'//';
+const cdn=proto+'esm.sh'+'/three@0.174.0';
 const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 const {RoomEnvironment}=await import(cdn+'/examples/jsm/environments/RoomEnvironment.js');
@@ -80,10 +82,11 @@ function mkTex(w,h,fn,rx,ry){
 const mainRoadTex=mkTex(512,512,(g,w,h)=>{
   g.fillStyle='#161a24';g.fillRect(0,0,w,h);
   for(let i=0;i<3500;i++){
-    g.fillStyle=Math.random()>.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.22)';
+    g.fillStyle=Math.random()>0.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.22)';
     g.fillRect(Math.random()*w,Math.random()*h,2,2);
   }
-  [65,155,355,445].forEach(x=>{g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x-18,0,36,h);});
+  const tracks=new Array(65,155,355,445);
+  tracks.forEach(x=>{g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x-18,0,36,h);});
   g.fillStyle='#f8fafc';g.fillRect(14,0,6,h);g.fillRect(w-20,0,6,h);
   g.fillStyle='#f8fafc';g.fillRect(w/2-24,0,5,h);g.fillRect(w/2+19,0,5,h);
   g.fillStyle='#e2e8f0';
@@ -132,7 +135,7 @@ const texKabukicho=mkTex(512,512,(g,w,h)=>{
       }
     }
   }
-  const cols=['#facc15','#ef4444','#ffffff','#00e5ff','#ec4899','#22c55e'];
+  const cols=new Array('#facc15','#ef4444','#ffffff','#00e5ff','#ec4899','#22c55e');
   for(let i=0;i<6;i++){
     const bx=24+i*80,by=20+(i%3)*140;
     g.fillStyle=cols[i%cols.length];
@@ -151,7 +154,7 @@ const mKabukicho=new THREE.MeshStandardMaterial({
   roughness:0.25,metalness:0.45
 });
 
-const signColors=[0xfacc15,0x22c55e,0xffffff,0xef4444,0x00e5ff];
+const signColors=new Array(0xfacc15,0x22c55e,0xffffff,0xef4444,0x00e5ff);
 const signMats=signColors.map(c=>new THREE.MeshStandardMaterial({
   color:c,emissive:c,emissiveIntensity:1.85,roughness:0.2
 }));
@@ -174,9 +177,11 @@ const sigBlu=new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,em
   const lat0=35.6915,lon0=139.6995;
   const toXZ=(la,lo)=>({x:(lo-lon0)*111320*Math.cos(lat0*Math.PI/180),z:-(la-lat0)*110540});
   const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A25%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%7Cresidential%22%5D(35.6860%2C139.6920%2C35.6970%2C139.7070)%3Bway%5B%22building%22%5D(35.6865%2C139.6925%2C35.6965%2C139.7065)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
+  const api1=proto+'overpass-api.de'+'/api/interpreter';
+  const api2=proto+'overpass.kumi.systems'+'/api/interpreter';
   let data=null;
-  try{const r=await fetch('https://overpass-api.de',{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
-  if(!data){try{const r=await fetch('https://kumi.systems',{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
+  try{const r=await fetch(api1,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
+  if(!data){try{const r=await fetch(api2,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
   if(!data){ms.textContent='地図取得失敗';return;}
   const nodes=new Map();
   data.elements.forEach(e=>{if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));});
@@ -196,8 +201,6 @@ const sigBlu=new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,em
       let prev=null;
       pts.forEach(pt=>{
         if(prev){
-          const dx=pt.x-prev.x,dz=pt.z-prev.z,len=Math.hypot(dx,dz);
-          if(len>=1.0){
 </script>
 </body>
 </html>
