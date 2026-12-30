@@ -59,18 +59,16 @@ function mkTex(w,h,fn,rx,ry){
 }
 const mainRoadTex=mkTex(512,512,(g,w,h)=>{
   g.fillStyle='#181e2b';g.fillRect(0,0,w,h);
-  for(let i=0;i<2000;i++){g.fillStyle=Math.random()>.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.18)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
   g.fillStyle='#f8fafc';g.fillRect(14,0,6,h);g.fillRect(w-20,0,6,h);g.fillRect(w/2-24,0,5,h);g.fillRect(w/2+19,0,5,h);
   for(let y=20;y<h;y+=96){g.fillRect(115,y,5,46);g.fillRect(392,y,5,46);}
   const arw=(cx,cy,d)=>{g.save();g.translate(cx,cy);if(d<0)g.rotate(Math.PI);g.fillRect(-4,-24,8,48);g.beginPath();g.moveTo(0,-42);g.lineTo(-16,-20);g.lineTo(16,-20);g.fill();g.restore();};
   arw(65,160,1);arw(165,380,1);arw(347,160,-1);arw(447,380,-1);
 },1,1);
 const roadTex=mkTex(256,256,(g,w,h)=>{
-  g.fillStyle='#1b212e';g.fillRect(0,0,w,h);
-  g.fillStyle='#f8fafc';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
+  g.fillStyle='#1b212e';g.fillRect(0,0,w,h);g.fillStyle='#f8fafc';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
   g.fillStyle='#facc15';g.fillRect(w/2-2,18,4,92);
 },1,1);
-const tGlass=mkTex(256,512,(g,w,h)=>{g.fillStyle='#091224';g.fillRect(0,0,w,h);for(let y=6;y<h;y+=14){g.fillStyle='#1e293b';g.fillRect(0,y,w,2);for(let x=6;x<w;x+=12){const r=Math.random();if(r>0.28){g.fillStyle=r>0.8?'#e0f2fe':r>0.55?'#7dd3fc':'#334155';g.fillRect(x,y+3,8,9);}}}},0.05,0.05);
+const tGlass=mkTex(256,512,(g,w,h)=>{g.fillStyle='#091224';g.fillRect(0,0,w,h);for(let y=6;y<h;y+=14)for(let x=6;x<w;x+=12){const r=Math.random();if(r>0.28){g.fillStyle=r>0.8?'#e0f2fe':r>0.55?'#7dd3fc':'#334155';g.fillRect(x,y+3,8,9);}}},0.05,0.05);
 const tOffice=mkTex(256,512,(g,w,h)=>{g.fillStyle='#12151f';g.fillRect(0,0,w,h);for(let y=10;y<h;y+=20)for(let x=10;x<w;x+=18){const r=Math.random();if(r>0.3){g.fillStyle=r>0.75?'#fef08a':r>0.5?'#fde047':'#52525b';g.fillRect(x,y,12,11);}}},0.055,0.055);
 const tNeon=mkTex(256,512,(g,w,h)=>{g.fillStyle='#0f0c18';g.fillRect(0,0,w,h);for(let y=12;y<h;y+=28){g.fillStyle=y%56===12?'#ff2a85':'#00e5ff';g.fillRect(14,y,w-28,14);g.fillStyle='#ffffff';g.fillRect(24,y+4,w-48,5);}},0.06,0.06);
 
@@ -78,7 +76,6 @@ const mGlass=new THREE.MeshStandardMaterial({map:tGlass,emissiveMap:tGlass,emiss
 const mOffice=new THREE.MeshStandardMaterial({map:tOffice,emissiveMap:tOffice,emissive:0xfde047,emissiveIntensity:1.0,roughness:0.35});
 const mNeon=new THREE.MeshStandardMaterial({map:tNeon,emissiveMap:tNeon,emissive:0xffffff,emissiveIntensity:1.4,roughness:0.3});
 const signMats=new Array(0xfacc15,0x22c55e,0xffffff,0xef4444,0x00e5ff).map(c=>new THREE.MeshBasicMaterial({color:c}));
-
 const walkMat=new THREE.MeshStandardMaterial({color:0x334155,roughness:0.8}),crossMat=new THREE.MeshBasicMaterial({color:0xe2e8f0});
 const poleMat=new THREE.MeshStandardMaterial({color:0x475569,metalness:0.6}),lampMat=new THREE.MeshBasicMaterial({color:0xffb74d});
 const hwyWallMat=new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.7}),girderMat=new THREE.MeshStandardMaterial({color:0x1e463a,roughness:0.5});
@@ -96,18 +93,15 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
   try{const r=await fetch(ep1,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
   if(!data){try{const r=await fetch(ep2,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
   if(!data){ms.textContent='地図取得失敗';return;}
-  const nodes=new Map();
-  data.elements.forEach(e=>{if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));});
+  const nodes=new Map();data.elements.forEach(e=>{if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));});
   let roadCnt=0,bldgCnt=0,propIdx=0;const mainSegs=new Array();
   data.elements.forEach(e=>{
     if(e.type!=='way'||!e.nodes||e.nodes.length<2)return;
-    const pts=e.nodes.map(id=>nodes.get(id)).filter(Boolean);
-    if(pts.length<2)return;
+    const pts=e.nodes.map(id=>nodes.get(id)).filter(Boolean);if(pts.length<2)return;
     if(e.tags&&e.tags.highway){
       roadCnt++;
       const hw=e.tags.highway,isHwy=(hw==='motorway'||hw==='motorway_link'),isMain=(hw==='trunk'||hw==='primary');
-      const w=isMain?21:isHwy?13:hw==='secondary'?14:7.5,y=isHwy?7.5:0.03;
-      let prev=null;
+      const w=isMain?21:isHwy?13:hw==='secondary'?14:7.5,y=isHwy?7.5:0.03;let prev=null;
       pts.forEach(pt=>{
         if(prev){
           const dx=pt.x-prev.x,dz=pt.z-prev.z,len=Math.hypot(dx,dz);
@@ -125,7 +119,12 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
                 const cw=new THREE.Mesh(new THREE.PlaneGeometry(w-1.5,3.2),crossMat);cw.rotation.set(-Math.PI/2,0,ang);cw.position.set(prev.x+dx*0.1,0.05,prev.z+dz*0.1);scene.add(cw);
                 const nx=Math.cos(ang)*(w/2+0.8),nz=-Math.sin(ang)*(w/2+0.8);
                 const sp=new THREE.Mesh(new THREE.BoxGeometry(0.18,5.2,0.18),poleMat);sp.position.set(prev.x+nx,2.6,prev.z+nz);
-                const sb=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.45,0.35),poleMat);sb.position.set(prev.x+nx*0.85,5.0,prev.z+nz*0.85);sb.rotation.y=ang;
+                const sl=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,8),propIdx%2===0?sigRed:sigBlu);sl.position.set(prev.x+nx*0.85,5.0,prev.z+nz*0.85);scene.add(sp,sl);
+              }
+            }
+            if(isHwy){
+              const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyWallMat);side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
+              if(propIdx++%3===0){const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyWallMat);pier.position.set(mx,y/2,mz);scene.add(pier);}
 </script>
 </body>
 </html>
