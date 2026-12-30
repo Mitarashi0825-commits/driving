@@ -76,7 +76,7 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
   ms.textContent='新宿実測データ 通信中...';
   const lat0=35.6896,lon0=139.6921;
   const toXZ=(la,lo)=>new Array((lo-lon0)*111320*Math.cos(lat0*Math.PI/180),-(la-lat0)*110540);
-  const q='[out:json][timeout:25];(way["highway"~"motorway|trunk|primary|secondary|tertiary|residential"](35.6845,139.6860,35.6950,139.7000);way["building"](35.6850,139.6870,35.6945,139.6990););out body;>;out skel qt;';
+  const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A25%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%7Cresidential%22%5D(35.6845%2C139.6860%2C35.6950%2C139.7000)%3Bway%5B%22building%22%5D(35.6850%2C139.6870%2C35.6945%2C139.6990)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
   const eps=new Array('https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter');
   let data=null;
   for(const ep of eps){try{const r=await fetch(ep,{method:'POST',body:q});if(r.ok){data=await r.json();break;}}catch(e){}}
@@ -126,7 +126,6 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
       bldgCnt++;
       const p0=get(pts,0),shp=new THREE.Shape();shp.moveTo(get(p0,0),-get(p0,1));
       for(let i=1;i<pts.length;i++){const pi=get(pts,i);shp.lineTo(get(pi,0),-get(pi,1));}
-      const lv=parseFloat(e.tags['building:levels'])||0,ht=parseFloat(e.tags.height)||(lv>0?lv*3.8:16+Math.abs(Math.sin(bldgCnt))*48);
 const spL=new THREE.SpotLight(0xe0f2fe,95,120,0.6,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,28);
 const spR=new THREE.SpotLight(0xe0f2fe,95,120,0.6,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,28);
 body.add(spL,spL.target,spR,spR.target);
