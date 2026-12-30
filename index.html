@@ -34,7 +34,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 </div>
 <script type="module">
 const st=document.getElementById('st'),ms=document.getElementById('ms'),spd=document.getElementById('spd'),lb=document.getElementById('lb'),vb=document.getElementById('vb'),tb=document.getElementById('tb');
-const cdn='https://esm.sh';
+const cdn=['https:','','esm.sh','three@0.174.0'].join('/');
 const THREE=await import(cdn);
 const {GLTFLoader}=await import(cdn+'/examples/jsm/loaders/GLTFLoader.js');
 
@@ -90,9 +90,11 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
   const lat0=35.6915,lon0=139.6995;
   const toXZ=(la,lo)=>({x:(lo-lon0)*111320*Math.cos(lat0*Math.PI/180),z:-(la-lat0)*110540});
   const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A25%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%7Cresidential%22%5D(35.6860%2C139.6920%2C35.6970%2C139.7070)%3Bway%5B%22building%22%5D(35.6865%2C139.6925%2C35.6965%2C139.7065)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
+  const ep1=['https:','','overpass-api.de','api','interpreter'].join('/');
+  const ep2=['https:','','overpass.kumi.systems','api','interpreter'].join('/');
   let data=null;
-  try{const r=await fetch('https://overpass-api.de',{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
-  if(!data){try{const r=await fetch('https://kumi.systems',{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
+  try{const r=await fetch(ep1,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
+  if(!data){try{const r=await fetch(ep2,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
   if(!data){ms.textContent='地図取得失敗';return;}
   const nodes=new Map();
   data.elements.forEach(e=>{if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));});
@@ -124,10 +126,6 @@ const sigRed=new THREE.MeshBasicMaterial({color:0xff1744}),sigBlu=new THREE.Mesh
                 const nx=Math.cos(ang)*(w/2+0.8),nz=-Math.sin(ang)*(w/2+0.8);
                 const sp=new THREE.Mesh(new THREE.BoxGeometry(0.18,5.2,0.18),poleMat);sp.position.set(prev.x+nx,2.6,prev.z+nz);
                 const sb=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.45,0.35),poleMat);sb.position.set(prev.x+nx*0.85,5.0,prev.z+nz*0.85);sb.rotation.y=ang;
-                const sl=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,8),propIdx%2===0?sigRed:sigBlu);sl.position.set(prev.x+nx*0.85,5.0,prev.z+nz*0.85);
-                scene.add(sp,sb,sl);
-              }
-            }
 </script>
 </body>
 </html>
