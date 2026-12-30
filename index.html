@@ -69,7 +69,7 @@ gnd.rotation.x=-Math.PI/2;
 scene.add(gnd);
 
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
-const wheels=[],fronts=[],bldgBoxes=[],beacons=[];
+const wheels=new Array(),fronts=new Array(),bldgBoxes=new Array(),beacons=new Array();
 let steerWheel=null,lightOn=true,vm=0,timeMode=0,v=0,hd=0,stA=0;
 
 function mkTex(w,h,fn,rx,ry){
@@ -77,26 +77,20 @@ function mkTex(w,h,fn,rx,ry){
   const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 
-// 片側複数車線の大通りアスファルト（車線破線＋直進矢印＋タイヤ痕）
 const mainRoadTex=mkTex(512,512,(g,w,h)=>{
   g.fillStyle='#161a24';g.fillRect(0,0,w,h);
   for(let i=0;i<3500;i++){
     g.fillStyle=Math.random()>.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.22)';
     g.fillRect(Math.random()*w,Math.random()*h,2,2);
   }
-  // タイヤの走行痕（艶のある暗い帯）
   [65,155,355,445].forEach(x=>{g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x-18,0,36,h);});
-  // 外側白線
   g.fillStyle='#f8fafc';g.fillRect(14,0,6,h);g.fillRect(w-20,0,6,h);
-  // 中央分離帯脇の白線
   g.fillStyle='#f8fafc';g.fillRect(w/2-24,0,5,h);g.fillRect(w/2+19,0,5,h);
-  // 車線境界の白破線（片側2〜3車線風）
   g.fillStyle='#e2e8f0';
   for(let y=20;y<h;y+=96){
     g.fillRect(115,y,5,46);
     g.fillRect(392,y,5,46);
   }
-  // 路面標示の白矢印（進行方向）
   g.fillStyle='rgba(248,250,252,.85)';
   const drawArrow=(cx,cy,dir)=>{
     g.save();g.translate(cx,cy);if(dir<0)g.rotate(Math.PI);
@@ -108,14 +102,12 @@ const mainRoadTex=mkTex(512,512,(g,w,h)=>{
   drawArrow(347,160,-1);drawArrow(447,380,-1);
 },1,1);
 
-// 細街路用テクスチャ
 const subRoadTex=mkTex(256,256,(g,w,h)=>{
   g.fillStyle='#181c26';g.fillRect(0,0,w,h);
   g.fillStyle='#cbd5e1';g.fillRect(8,0,4,h);g.fillRect(w-12,0,4,h);
   g.fillStyle='#facc15';g.fillRect(w/2-2,20,4,88);
 },1,1);
 
-// 新宿繁華街・高層ビルのリアル窓テクスチャ（細かくて密度が高い光）
 const texSkyscraper=mkTex(512,512,(g,w,h)=>{
   g.fillStyle='#070b14';g.fillRect(0,0,w,h);
   for(let y=4;y<h;y+=10){
@@ -132,7 +124,6 @@ const texSkyscraper=mkTex(512,512,(g,w,h)=>{
 
 const texKabukicho=mkTex(512,512,(g,w,h)=>{
   g.fillStyle='#0a0914';g.fillRect(0,0,w,h);
-  // 細かいフロア窓
   for(let y=6;y<h;y+=14){
     for(let x=6;x<w;x+=12){
       if(Math.random()>0.3){
@@ -141,7 +132,6 @@ const texKabukicho=mkTex(512,512,(g,w,h)=>{
       }
     }
   }
-  // 縦型・横型のカラフルネオン看板（新宿らしい白・黄・赤・シアン）
   const cols=['#facc15','#ef4444','#ffffff','#00e5ff','#ec4899','#22c55e'];
   for(let i=0;i<6;i++){
     const bx=24+i*80,by=20+(i%3)*140;
@@ -161,7 +151,6 @@ const mKabukicho=new THREE.MeshStandardMaterial({
   roughness:0.25,metalness:0.45
 });
 
-// 屋上大型ネオン看板用マテリアル（写真のような黄色・緑・白・赤の巨大看板）
 const signColors=[0xfacc15,0x22c55e,0xffffff,0xef4444,0x00e5ff];
 const signMats=signColors.map(c=>new THREE.MeshStandardMaterial({
   color:c,emissive:c,emissiveIntensity:1.85,roughness:0.2
@@ -172,7 +161,7 @@ const crossMat=new THREE.MeshStandardMaterial({color:0xf1f5f9,roughness:0.35});
 const poleMat=new THREE.MeshStandardMaterial({color:0x64748b,metalness:0.8,roughness:0.25});
 const lampMat=new THREE.MeshStandardMaterial({color:0xffedd5,emissive:0xff9800,emissiveIntensity:2.5});
 const hwyWallMat=new THREE.MeshStandardMaterial({color:0x475569,roughness:0.65,metalness:0.2});
-const girderMat=new THREE.MeshStandardMaterial({color:0x1e463a,roughness:0.5,metalness:0.6}); // 新宿大ガードの緑色鉄橋
+const girderMat=new THREE.MeshStandardMaterial({color:0x1e463a,roughness:0.5,metalness:0.6});
 const blueSignMat=new THREE.MeshStandardMaterial({color:0x0284c7,emissive:0x0369a1,emissiveIntensity:0.8});
 const treeLeafMat=new THREE.MeshStandardMaterial({color:0x14532d,roughness:0.8});
 const medianMat=new THREE.MeshStandardMaterial({color:0x334155,roughness:0.7});
@@ -182,7 +171,7 @@ const sigBlu=new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,em
 
 (async()=>{
   ms.textContent='新宿実測データ 読込中...';
-  const lat0=35.6915,lon0=139.6995; // 新宿大ガード・靖国通り・歌舞伎町エリア中心
+  const lat0=35.6915,lon0=139.6995;
   const toXZ=(la,lo)=>({x:(lo-lon0)*111320*Math.cos(lat0*Math.PI/180),z:-(la-lat0)*110540});
   const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A25%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%7Cresidential%22%5D(35.6860%2C139.6920%2C35.6970%2C139.7070)%3Bway%5B%22building%22%5D(35.6865%2C139.6925%2C35.6965%2C139.7065)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
   let data=null;
@@ -193,7 +182,7 @@ const sigBlu=new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,em
   data.elements.forEach(e=>{if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));});
 
   let roadCnt=0,bldgCnt=0,propIdx=0;
-  const mainSegments=[];
+  const mainSegments=new Array();
 
   data.elements.forEach(e=>{
     if(e.type!=='way'||!e.nodes||e.nodes.length<2)return;
@@ -203,6 +192,12 @@ const sigBlu=new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,em
     if(e.tags&&e.tags.highway){
       roadCnt++;
       const hw=e.tags.highway,isHwy=(hw==='motorway'||hw==='motorway_link'),isMain=(hw==='trunk'||hw==='primary');
+      const w=isMain?21:isHwy?13:hw==='secondary'?14:8,y=isHwy?7.5:0.03;
+      let prev=null;
+      pts.forEach(pt=>{
+        if(prev){
+          const dx=pt.x-prev.x,dz=pt.z-prev.z,len=Math.hypot(dx,dz);
+          if(len>=1.0){
 </script>
 </body>
 </html>
