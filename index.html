@@ -29,7 +29,7 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="c"></div>
 <div id="titleScreen">
   <h1>TOKYO REAL DRIVE</h1>
-  <p id="loadMsg">新宿実測マップ・R34 GT-R 読込中...</p>
+  <p id="loadMsg">新宿マップ・R34 GT-R 読込中...</p>
   <button id="startBtn" disabled>読込中...</button>
 </div>
 <div id="hud"><div id="spd">0 km/h</div><div id="st">R34 GT-R 走行OK！</div><div id="ms">新宿広域マップ</div></div>
@@ -154,29 +154,82 @@ const walkMat=new THREE.MeshStandardMaterial({color:0x2c2833,roughness:0.85});
 let mapReady=false,carReady=false;
 function checkReady(){
   if(mapReady&&carReady){
-    loadMsg.textContent='新宿実測マップ・R34 GT-R 準備完了！';
+    loadMsg.textContent='新宿マップ・R34 GT-R 準備完了！';
     startBtn.textContent='▶ ゲームを始める';
     startBtn.disabled=false;
   }
 }
-setTimeout(()=>{if(!mapReady){mapReady=true;checkReady();}},6000);
+
+function buildFallbackShinjuku(){
+  let roadCnt=0,bldgCnt=0,sigCnt=0;
+  const grid=[-600,-400,-200,0,200,400,600];
+  grid.forEach((pos,gi)=>{
+    const isMain=(pos===0||Math.abs(pos)===200);
+    const w=isMain?22:14,y=isMain?0.06:0.045;
+    const tH=(isMain?mainRoadTex:roadTex).clone();tH.needsUpdate=true;tH.repeat.set(1,64);
+    const rMat=new THREE.MeshStandardMaterial({map:tH,roughness:0.35,metalness:0.25,emissive:0x2b1706,emissiveIntensity:0.4});
+    const hRoad=new THREE.Mesh(new THREE.PlaneGeometry(w,1400),rMat);
+    hRoad.rotation.set(-Math.PI/2,0,Math.PI/2);hRoad.position.set(0,y,pos);scene.add(hRoad);roadCnt++;
+    const vRoad=new THREE.Mesh(new THREE.PlaneGeometry(w,1400),rMat);
+    vRoad.rotation.set(-Math.PI/2,0,0);vRoad.position.set(pos,y+0.002,0);scene.add(vRoad);roadCnt++;
+    for(let d=-650;d<=650;d+=45){
+      addStreetLamp(d,pos+w/2+0.8,Math.PI/2);addStreetLamp(d,pos-w/2-0.8,-Math.PI/2);
+      addStreetLamp(pos+w/2+0.8,d,0);addStreetLamp(pos-w/2-0.8,d,Math.PI);
+    }
+    grid.forEach(pos2=>{
+      sigCnt++;
+      addTrafficLight(pos2+w/2+1,pos+w/2+1,0,sigCnt%2===0);
+      const cw=new THREE.Mesh(new THREE.PlaneGeometry(w-1.6,3.2),crossMat);
+      cw.rotation.set(-Math.PI/2,0,0);cw.position.set(pos2,y+0.01,pos+w/2+2.5);scene.add(cw);
+    });
+  });
+  for(let gx=-600;gx<600;gx+=200){
+    for(let gz=-600;gz<600;gz+=200){
+      for(let bx=26;bx<=150;bx+=42){
+        for(let bz=26;bz<=150;bz+=42){
+          bldgCnt++;
+          const cx=gx+bx,cz=gz+bz,bw=32,bd=32;
+          const isTower=(Math.abs(cx)<300&&Math.abs(cz)<300);
+          const ht=isTower?85+((bldgCnt*17)%110):22+((bldgCnt*13)%45);
+          const bm=new THREE.Mesh(new THREE.BoxGeometry(bw,ht,bd),ht>70?mGlass:mOffice);
+          bm.position.set(cx,ht/2,cz);scene.add(bm);
+          const poly=[{x:cx-bw/2,z:cz-bd/2},{x:cx+bw/2,z:cz-bd/2},{x:cx+bw/2,z:cz+bd/2},{x:cx-bw/2,z:cz+bd/2}];
+          bldgPolys.push({minX:cx-bw/2,maxX:cx+bw/2,minZ:cz-bd/2,maxZ:cz+bd/2,poly});
+          if(bldgCnt%2===0){
+            const sign=new THREE.Mesh(new THREE.BoxGeometry(1.4,7.5,0.45),signMats[bldgCnt%signMats.length]);
+            sign.position.set(cx+bw/2+0.7,10,cz);scene.add(sign);
+          }
+          if(ht>80){const bc=new THREE.Mesh(new THREE.SphereGeometry(0.9,8,8),beaconMat);bc.position.set(cx,ht+1.2,cz);scene.add(bc);beacons.push(bc);}
+        }
+      }
+    }
+  }
+  car.position.set(-5.5,0.07,-120);hd=0;car.rotation.y=0;
+  ms.textContent='新宿モデル都市 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
+}
 
 (async()=>{
   const lat0=35.6915,lon0=139.6995;
   const toXZ=(la,lo)=>({x:(lo-lon0)*111320*Math.cos(lat0*Math.PI/180),z:-(la-lat0)*110540});
-  const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A20%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%7Cresidential%22%5D(35.6830%2C139.6880%2C35.7000%2C139.7110)%3Bway%5B%22building%22%5D(35.6835%2C139.6885%2C35.6995%2C139.7105)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
+  const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A15%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%22%5D(35.6855%2C139.6910%2C35.6975%2C139.7080)%3Bway%5B%22building%22%5D(35.6860%2C139.6915%2C35.6970%2C139.7075)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
   const ep1=['https:','','overpass-api.de','api','interpreter'].join('/');
   const ep2=['https:','','overpass.kumi.systems','api','interpreter'].join('/');
+  const fetchMap=async(url)=>{
+    const ctrl=new AbortController();const id=setTimeout(()=>ctrl.abort(),9000);
+    const r=await fetch(url,{method:'POST',body:q,signal:ctrl.signal});clearTimeout(id);
+    if(!r.ok)throw new Error();return r.json();
+  };
   let data=null;
-  try{const r=await fetch(ep1,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
-  if(!data){try{const r=await fetch(ep2,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
-  if(!data){loadMsg.textContent='地図取得失敗（そのまま走行可能）';mapReady=true;checkReady();return;}
+  try{data=await Promise.any([fetchMap(ep1),fetchMap(ep2)]);}catch(e){}
+  if(!data||!data.elements||data.elements.length<10){
+    buildFallbackShinjuku();mapReady=true;checkReady();return;
+  }
 
   const nodes=new Map(),nodeUsage=new Map(),nodeMaxW=new Map();
   data.elements.forEach(e=>{
     if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));
     else if(e.type==='way'&&e.tags&&e.tags.highway&&e.nodes){
-      const hw=e.tags.highway,w=(hw==='trunk'||hw==='primary')?22:hw==='secondary'?15:(hw==='motorway'||hw==='motorway_link')?13:8.5;
+      const hw=e.tags.highway,w=(hw==='trunk'||hw==='primary')?22:hw==='secondary'?15:(hw==='motorway'||hw==='motorway_link')?13:9.5;
       e.nodes.forEach(id=>{
         nodeUsage.set(id,(nodeUsage.get(id)||0)+1);
         if(hw!=='motorway'&&hw!=='motorway_link')nodeMaxW.set(id,Math.max(nodeMaxW.get(id)||0,w));
@@ -202,7 +255,7 @@ setTimeout(()=>{if(!mapReady){mapReady=true;checkReady();}},6000);
     if(e.tags&&e.tags.highway){
       roadCnt++;
       const hw=e.tags.highway,isHwy=(hw==='motorway'||hw==='motorway_link'),isMain=(hw==='trunk'||hw==='primary'),isSec=(hw==='secondary');
-      const w=isMain?22:isHwy?13:isSec?15:8.5;
+      const w=isMain?22:isHwy?13:isSec?15:9.5;
       const baseY=isHwy?7.8:isMain?0.06:isSec?0.045:0.03;
       let prev=null;
 
@@ -272,36 +325,6 @@ setTimeout(()=>{if(!mapReady){mapReady=true;checkReady();}},6000);
       const lv=parseFloat(e.tags['building:levels'])||0;
       const ht=parseFloat(e.tags.height)||(lv>0?lv*3.8:16+Math.abs(Math.sin(bldgCnt*1.7))*52);
       const geo=new THREE.ExtrudeGeometry(shp,{depth:ht,bevelEnabled:false});geo.rotateX(-Math.PI/2);
-      const bm=new THREE.Mesh(geo,ht>65?mGlass:mOffice);scene.add(bm);
-      const box=new THREE.Box3().setFromObject(bm);
-      bldgPolys.push({minX:box.min.x,maxX:box.max.x,minZ:box.min.z,maxZ:box.max.z,poly});
-      const cx=(box.min.x+box.max.x)/2,cz=(box.min.z+box.max.z)/2,bw=box.max.x-box.min.x,bd=box.max.z-box.min.z;
-      if(bw>5&&bd>5&&bw<55&&bd<55){
-        if(bldgCnt%3===0){const shop=new THREE.Mesh(new THREE.BoxGeometry(bw*0.84,3.2,bd*0.84),shopMats[bldgCnt%shopMats.length]);shop.position.set(cx,1.6,cz);scene.add(shop);}
-        const pent=new THREE.Mesh(new THREE.BoxGeometry(bw*0.42,3.2,bd*0.42),roofEquipMat);pent.position.set(cx,ht+1.6,cz);scene.add(pent);
-      }
-      if(ht>14&&ht<75&&bw>5&&bd>5&&bldgCnt%2===0){
-        const sign=new THREE.Mesh(new THREE.BoxGeometry(1.4,Math.min(ht*0.42,8.5),0.45),signMats[bldgCnt%signMats.length]);
-        sign.position.set(box.max.x+0.6,Math.min(ht*0.5,12),cz);scene.add(sign);
-      }
-      if(ht>75){const bc=new THREE.Mesh(new THREE.SphereGeometry(0.9,8,8),beaconMat);bc.position.set(cx,ht+1.2,cz);scene.add(bc);beacons.push(bc);}
-    }
-  });
-  for(let i=0;i<70;i++){
-    const a=(i/70)*Math.PI*2,dist=1250+Math.sin(i*7)*300;
-    const h=60+Math.abs(Math.cos(i*3))*130,w=35+Math.abs(Math.sin(i*5))*35;
-    const bg=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),i%2===0?mGlass:mOffice);bg.position.set(Math.cos(a)*dist,h/2,Math.sin(a)*dist);scene.add(bg);
-  }
-  let best=null,maxL=-1;
-  for(const s of mainSegs){
-    const lx=s.x+Math.cos(s.ang)*5.5,lz=s.z-Math.sin(s.ang)*5.5;
-    const hitB=bldgPolys.some(b=>lx>b.minX&&lx<b.maxX&&lz>b.minZ&&lz<b.maxZ&&pointInPoly(lx,lz,b.poly));
-    if(!hitB&&s.len>maxL){maxL=s.len;best={x:lx,z:lz,ang:s.ang};}
-  }
-  if(best){car.position.set(best.x,0.07,best.z);hd=best.ang;car.rotation.y=hd;}
-  ms.textContent='新宿広域 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
-  mapReady=true;checkReady();
-})();
 const spL=new THREE.SpotLight(0xfff7ed,140,140,0.62,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,28);
 const spR=new THREE.SpotLight(0xfff7ed,140,140,0.62,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,28);
 body.add(spL,spL.target,spR,spR.target);
