@@ -650,14 +650,16 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
   });
 window._ringMat=ringMat;
 const ty=cd.h*0.625, tz=cd.minZ+0.135;
-[{x:cd.w*0.338,s:cd.w*0.116,rz:-0.22,dz:0.032,dy:0},{x:cd.w*0.221,s:cd.w*0.088,rz:-0.05,dz:-0.025,dy:0.002},{x:-cd.w*0.338,s:cd.w*0.116,rz:0.22,dz:0.032,dy:0},{x:-cd.w*0.221,s:cd.w*0.088,rz:0.05,dz:-0.025,dy:0.002}].forEach(a=>{
+[{x:cd.w*0.338,s:cd.w*0.116,rz:-0.16,dz:0.015,dy:0},{x:cd.w*0.221,s:cd.w*0.088,rz:-0.04,dz:-0.036,dy:0.001},{x:-cd.w*0.338,s:cd.w*0.116,rz:0.16,dz:0.015,dy:0},{x:-cd.w*0.221,s:cd.w*0.088,rz:0.04,dz:-0.036,dy:0.001}].forEach(a=>{
   const pl=new THREE.Mesh(new THREE.PlaneGeometry(a.s,a.s),ringMat);
   pl.position.set(a.x,ty+a.dy,tz+a.dz);pl.rotation.set(0.14,Math.PI+a.rz,0);
   tGrp.add(pl);
 });
 const hiMat=new THREE.MeshBasicMaterial({color:0xff1a1a,transparent:true,opacity:0,toneMapped:false});
 window._hiMat=hiMat;
-const hiMesh=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.16,cd.h*0.014),hiMat);
+const hiMesh=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.17,cd.h*0.016),hiMat);
+hiMesh.position.set(0,cd.h*0.722,cd.minZ+0.015);hiMesh.rotation.set(0.25,Math.PI,0);
+tGrp.add(hiMesh);
 hiMesh.position.set(0,cd.h*0.722,cd.minZ+0.075);hiMesh.rotation.set(0.25,Math.PI,0);
 tGrp.add(hiMesh);
 
