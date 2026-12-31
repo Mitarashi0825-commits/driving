@@ -678,7 +678,7 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
       }
 
       // 2. ハイマウントランプ（リア中央のハイマウント位置を含むメッシュから、横長の細長いランプ部分だけをピンポイント発光）
-      if(wc.z<cd.minZ+0.95 && wb.max.y>cd.h*0.72 && wb.min.y<cd.h*0.96 && wb.min.x<-0.02 && wb.max.x>0.02 && !/glass|window|tire|wheel/.test(nm)){
+  else if(wc.z<cd.minZ+0.95 && wb.max.y>cd.h*0.72 && wb.min.y<cd.h*0.96 && wb.min.x<-0.02 && wb.max.x>0.02 && !/glass|window|tire|wheel/.test(nm)){
         const hiMat=o.material.clone();
         hiMat.emissive=new THREE.Color(0xff1414);
         hiMat.emissiveIntensity=0;
