@@ -649,10 +649,10 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
     depthWrite:false,toneMapped:false,opacity:0.85
   });
   window._ringMat=ringMat;
-const ty=cd.h*0.648, tz=cd.minZ+0.165;
-[{x:cd.w*0.338,s:cd.w*0.115,rz:-0.10},{x:cd.w*0.232,s:cd.w*0.090,rz:-0.04},{x:-cd.w*0.338,s:cd.w*0.115,rz:0.10},{x:-cd.w*0.232,s:cd.w*0.090,rz:0.04}].forEach(a=>{
+const ty=cd.h*0.638, tz=cd.minZ+0.135;
+[{x:cd.w*0.335,s:cd.w*0.120,rz:-0.12},{x:cd.w*0.230,s:cd.w*0.094,rz:-0.05},{x:-cd.w*0.335,s:cd.w*0.120,rz:0.12},{x:-cd.w*0.230,s:cd.w*0.094,rz:0.05}].forEach(a=>{
   const pl=new THREE.Mesh(new THREE.PlaneGeometry(a.s,a.s),ringMat);
-  pl.position.set(a.x,ty,tz);pl.rotation.set(0,Math.PI+a.rz,0);
+  pl.position.set(a.x,ty,tz);pl.rotation.set(0.14,Math.PI+a.rz,0);
   tGrp.add(pl);
 });
 
