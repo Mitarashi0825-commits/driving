@@ -265,7 +265,7 @@ function addTrafficLight(x,z,ang,group){
 }
 
 function addStreetLamp(x,z,ang){
-  const grp=new THREE.Group();grp.position.set(x,0,z);grp.rotation.y=ang;
+  const grp=new THREE.Group();grp.position.set(x,0,z); grp.rotation.y=ang+Math.PI;
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,6.8,8),poleMat);pole.position.y=3.4;
   const arm=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.14,0.18),poleMat);arm.position.set(-0.85,6.75,0);
   const bulb=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.12,0.26),new THREE.MeshBasicMaterial({color:0xfbbf24}));bulb.position.set(-1.55,6.68,0);
@@ -301,6 +301,9 @@ function checkReady(){
 function buildFallbackShinjuku(){
   let roadCnt=0,bldgCnt=0,sigCnt=0;
   const grid=[-600,-400,-200,0,200,400,600];
+  const fbGlass=mGlass.clone();fbGlass.map=tPhotoGlass.clone();fbGlass.map.needsUpdate=true;fbGlass.map.repeat.set(2,5);fbGlass.emissiveMap=fbGlass.map;
+  const fbOffice=mOffice.clone();fbOffice.map=tPhotoOffice.clone();fbOffice.map.needsUpdate=true;fbOffice.map.repeat.set(2,3);fbOffice.emissiveMap=fbOffice.map;
+
   grid.forEach(pos=>{
     const isMain=(pos===0||Math.abs(pos)===200),w=isMain?22:14,y=isMain?0.06:0.045;
     const tH=(isMain?mainRoadTex:roadTex).clone();tH.needsUpdate=true;tH.repeat.set(1,64);
@@ -310,21 +313,22 @@ function buildFallbackShinjuku(){
     for(let d=-650;d<=650;d+=45){
       if(grid.some(g=>Math.abs(d-g)<28))continue;
       addStreetLamp(d,pos+w/2+0.8,Math.PI/2);addStreetLamp(d,pos-w/2-0.8,-Math.PI/2);
+      addStreetLamp(pos+w/2+0.8,d,0);addStreetLamp(pos-w/2-0.8,d,Math.PI);
       addRealTree(d+15,pos+w/2+2.0);addRealTree(pos+w/2+2.0,d+15);
     }
     grid.forEach(pos2=>{
       const cwSize=Math.max(w,isMain?22:14);
       const centerMesh=new THREE.Mesh(new THREE.PlaneGeometry(cwSize,cwSize),crossCenterMat);
-      centerMesh.rotation.set(-Math.PI/2,0,0);centerMesh.position.set(pos2,0.072,pos);scene.add(centerMesh);
+      centerMesh.rotation.set(-Math.PI/2,0,0);centerMesh.position.set(pos2,0.11,pos);scene.add(centerMesh);
       [0,Math.PI/2,Math.PI,-Math.PI/2].forEach((dir,di)=>{
         const ap=new THREE.Mesh(new THREE.PlaneGeometry(w,22),approachMat);
-        ap.rotation.set(-Math.PI/2,0,dir);
-        ap.position.set(pos2-Math.sin(dir)*(cwSize/2+11),0.074,pos-Math.cos(dir)*(cwSize/2+11));
+        ap.rotation.set(-Math.PI/2,0,dir+Math.PI);
+        ap.position.set(pos2+Math.sin(dir)*(cwSize/2+11),0.115,pos+Math.cos(dir)*(cwSize/2+11));
         scene.add(ap);
         sigCnt++;
-        const sx=pos2+Math.sin(dir)*(cwSize/2+2)+Math.cos(dir)*(w/2+1.2);
-        const sz=pos+Math.cos(dir)*(cwSize/2+2)-Math.sin(dir)*(w/2+1.2);
-        addTrafficLight(sx,sz,dir+Math.PI,di%2);
+        const sx=pos2-Math.sin(dir)*(cwSize/2+2)-Math.cos(dir)*(w/2+1.2);
+        const sz=pos-Math.cos(dir)*(cwSize/2+2)+Math.sin(dir)*(w/2+1.2);
+        addTrafficLight(sx,sz,dir,di%2);
       });
     });
   });
@@ -334,7 +338,7 @@ function buildFallbackShinjuku(){
         for(let bz=28;bz<=148;bz+=42){
           bldgCnt++;const cx=gx+bx,cz=gz+bz,bw=32,bd=32;
           const ht=(Math.abs(cx)<300&&Math.abs(cz)<300)?85+((bldgCnt*17)%110):22+((bldgCnt*13)%45);
-          const bm=new THREE.Mesh(new THREE.BoxGeometry(bw,ht,bd),ht>70?mGlass:mOffice);bm.position.set(cx,ht/2,cz);scene.add(bm);
+          const bm=new THREE.Mesh(new THREE.BoxGeometry(bw,ht,bd),ht>70?fbGlass:fbOffice);bm.position.set(cx,ht/2,cz);scene.add(bm);
           const poly=[{x:cx-bw/2,z:cz-bd/2},{x:cx+bw/2,z:cz-bd/2},{x:cx+bw/2,z:cz+bd/2},{x:cx-bw/2,z:cz+bd/2}];
           bldgPolys.push({minX:cx-bw/2,maxX:cx+bw/2,minZ:cz-bd/2,maxZ:cz+bd/2,poly});
           if(bldgCnt%2===0){const sign=new THREE.Mesh(new THREE.BoxGeometry(1.4,7.5,0.45),signMats[bldgCnt%signMats.length]);sign.position.set(cx+bw/2+0.7,10,cz);scene.add(sign);}
@@ -343,7 +347,7 @@ function buildFallbackShinjuku(){
       }
     }
   }
-  car.position.set(-5.5,0.08,-120);hd=0;car.rotation.y=0;
+  car.position.set(5.5,0.08,-120);hd=0;car.rotation.y=0;
   ms.textContent='新宿モデル都市 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
 }
 (async()=>{
@@ -352,7 +356,7 @@ function buildFallbackShinjuku(){
   const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A15%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%22%5D(35.6855%2C139.6910%2C35.6975%2C139.7080)%3Bway%5B%22building%22%5D(35.6860%2C139.6915%2C35.6970%2C139.7075)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
   const ep1=['https:','','overpass-api.de','api','interpreter'].join('/');
   const ep2=['https:','','overpass.kumi.systems','api','interpreter'].join('/');
-  const fetchMap=async(url)=>{const ctrl=new AbortController();const id=setTimeout(()=>ctrl.abort(),7000);const r=await fetch(url,{method:'POST',body:q,signal:ctrl.signal});clearTimeout(id);if(!r.ok)throw new Error();return r.json();};
+  const fetchMap=async(url)=>{const ctrl=new AbortController();const id=setTimeout(()=>ctrl.abort(),15000);const r=await fetch(url,{method:'POST',body:q,signal:ctrl.signal});clearTimeout(id);if(!r.ok)throw new Error();return r.json();};
   let data=null;try{data=await Promise.any([fetchMap(ep1),fetchMap(ep2)]);}catch(e){}
   if(!data||!data.elements||data.elements.length<10){buildFallbackShinjuku();mapReady=true;checkReady();return;}
 
