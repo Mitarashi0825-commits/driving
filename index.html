@@ -648,44 +648,33 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
       const wb=new THREE.Box3().setFromObject(o);
       const wc=wb.getCenter(new THREE.Vector3());
       const wsz=wb.getSize(new THREE.Vector3());
+      const nm=(o.name+' '+(o.material.name||'')).toLowerCase();
 
-      const isTail=(wc.z<cd.minZ+0.55 && wc.y>cd.h*0.50 && wc.y<cd.h*0.72 && wb.max.y<cd.h*0.74 && wsz.y<cd.h*0.22);
-      const isHiMount=(wc.z>cd.minZ+0.40 && wc.z<cd.minZ+0.95 && wc.y>cd.h*0.86 && wc.y<cd.h*0.97 && Math.abs(wc.x)<cd.w*0.20);
+      // 1. テールランプ（元のディテール・テクスチャをそのまま発光）
+      const isRearLamp=(wc.z<cd.minZ+0.55 && wc.y>cd.h*0.50 && wc.y<cd.h*0.72 && wsz.y<cd.h*0.22);
+      const isTailName=/tail|brake|stop|rear_light|rearlight|lamp_r|light_r/.test(nm);
+      // 2. ハイマウントランプ
+      const isHiMount=(wc.z<cd.minZ+0.95 && wc.y>cd.h*0.78 && Math.abs(wc.x)<cd.w*0.18 && wsz.x<cd.w*0.35 && wsz.y<cd.h*0.08);
 
-      if(isTail || isHiMount){
+      if((isRearLamp || isTailName) && !/wing|spoiler|body|paint|chrome|silver|mirror|exhaust|plate|logo|emblem/.test(nm)){
         o.material=o.material.clone();
-        if(isTail && o.material.color)o.material.color.setHex(0xb91c1c);
-        o.material.roughness=0.15;
         o.material.emissive=new THREE.Color(0xff1414);
-
-        const toBody=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
-        const cxOut=(cd.w*0.335).toFixed(3),cxIn=(cd.w*0.220).toFixed(3),cy=(cd.h*0.630).toFixed(3);
-        const rOut=(cd.w*0.036).toFixed(3),rIn=(cd.w*0.026).toFixed(3);
-        const hiY1=(cd.h*0.895).toFixed(3),hiY2=(cd.h*0.945).toFixed(3),hiX=(cd.w*0.065).toFixed(3);
-        const hiZ1=(cd.minZ+0.48).toFixed(3),hiZ2=(cd.minZ+0.82).toFixed(3);
-
-        o.material.onBeforeCompile=s=>{
-          s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
-          s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
-          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform float uTailPow;\nuniform float uHiPow;');
-          s.fragmentShader=s.fragmentShader.replace(
-            '#include <emissivemap_fragment>',
-            '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+(cd.minZ+0.45).toFixed(3)+')?smoothstep(0.020,0.005,min(d1,d2)):0.0;\nfloat hi=(vLocalBodyPos.y>'+hiY1+' && vLocalBodyPos.y<'+hiY2+' && abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.z>'+hiZ1+' && vLocalBodyPos.z<'+hiZ2+')?1.0:0.0;\ntotalEmissiveRadiance=vec3(1.0,0.05,0.05)*(ring*uTailPow + hi*uHiPow);'
-          );
-          s.uniforms.uToBody={value:toBody};
-
-          s.uniforms.uTailPow={value:1.0};
-          s.uniforms.uHiPow={value:0.0};
-          o.userData.uTail=s.uniforms;
-        };
-        window._tailObjs=(window._tailObjs||[]);window._tailObjs.push(o);
+        if(o.material.map && !o.material.emissiveMap)o.material.emissiveMap=o.material.map;
+        o.material.emissiveIntensity=1.5;
         tailMats.push(o.material);
+      }else if(isHiMount && !/wing|spoiler|body|paint|glass|window/.test(nm)){
+        o.material=o.material.clone();
+        o.material.emissive=new THREE.Color(0xff1414);
+        if(o.material.map && !o.material.emissiveMap)o.material.emissiveMap=o.material.map;
+        o.material.emissiveIntensity=0;
+        window._hiMats=(window._hiMats||[]);window._hiMats.push(o.material);
       }
 
+      // 3. ヘッドライト（今の完璧な状態を維持）
       if(wc.z>cd.maxZ-0.75&&wc.y>cd.h*0.36&&wc.y<cd.h*0.62&&wsz.x>cd.w*0.48&&wsz.y<cd.h*0.26){
         o.material=o.material.clone();
         o.material.emissive=new THREE.Color(0xe0f2fe);
-        o.material.emissiveIntensity=lightOn?5.2:0.0;
+        o.material.emissiveIntensity=lightOn?5.8:0.0;
         headMats.push(o.material);
       }
     }
@@ -788,13 +777,8 @@ const clk=new THREE.Clock();
   
   carLight.intensity=lightOn?0.6:0.0;
 
-  tailMats.forEach(mt=>mt.emissiveIntensity=1.0);
-  if(window._tailObjs)window._tailObjs.forEach(o=>{
-    if(o.userData.uTail){
-      o.userData.uTail.uTailPow.value=inp.b?4.2:lightOn?1.4:0.0;
-      o.userData.uTail.uHiPow.value=inp.b?4.5:0.0;
-    }
-  });
+  tailMats.forEach(mt=>mt.emissiveIntensity=inp.b?4.2:lightOn?1.4:0.0);
+  if(window._hiMats)window._hiMats.forEach(mt=>mt.emissiveIntensity=inp.b?4.5:0.0);
   if(window._headMats)window._headMats.forEach(mt=>mt.emissiveIntensity=lightOn?5.8:0.0);
   const lookAng=hd+(window._camYaw||0),lookPit=window._camPit||0;
   if(vm===0){
