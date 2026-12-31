@@ -403,9 +403,9 @@ const addToChunk=(x,z,obj)=>{
     else clusters.push({x:p.x,z:p.z,w:p.w,pts:[p]});
   });
 
-  // 交差点の中央に「道路幅の1.55倍の大型無地アスファルト＋右折誘導破線パネル」を敷き、交差する白線のズレを完全に覆い隠す
+  // 交差点の中央に無地アスファルト＋右折誘導破線パネルを配置
   clusters.forEach(c=>{
-    const rad=Math.max(15,c.w*0.95);
+    const rad=Math.max(13,c.w*0.85);
     const cMesh=new THREE.Mesh(new THREE.CircleGeometry(rad,24),crossCenterMat);
     cMesh.rotation.x=-Math.PI/2;cMesh.position.set(c.x,0.095,c.z);scene.add(cMesh);
   });
@@ -418,7 +418,7 @@ const addToChunk=(x,z,obj)=>{
   });
 
   let roadCnt=0,bldgCnt=0,propIdx=0,sigCnt=0,segIdx=0;
-  const mainSegs=[],allGroundSegs=[],pendingProps=[],pendingPiers=[],placedSigKeys=new Set();
+  const mainSegs=[],allGroundSegs=[],pendingProps=[],pendingPiers=[],placedApKeys=new Set();
 
   data.elements.forEach(e=>{
     if(e.type!=='way'||!e.nodes||e.nodes.length<2)return;
@@ -464,39 +464,53 @@ const addToChunk=(x,z,obj)=>{
               if(propIdx++%3===0)pendingPiers.push({x:mx,y:y,z:mz});
             }
 
-            // 交差点の「両端（cStart・cEndとも）」に対応し、横断歩道・停止線・赤色舗装・信号機を全交差点に確実に設置
-            const cStart=clusters.find(c=>Math.hypot(c.x-prev.pt.x,c.z-prev.pt.z)<Math.max(14,c.w*0.75));
-            const cEnd=clusters.find(c=>Math.hypot(c.x-pt.x,c.z-pt.z)<Math.max(14,c.w*0.75));
-            const offStart=cStart?Math.max(13,cStart.w*0.85):0;
-            const offEnd=cEnd?Math.max(13,cEnd.w*0.85):0;
+            // 本物の交差点ノード（rawIntsに一致する点）に直結する広い道路の流入側だけに1回ずつ交差点標示と信号機を配置
+            const intStart=rawInts.find(r=>r.id===prev.id);
+            const intEnd=rawInts.find(r=>r.id===id);
 
-            if(!isHwy&&w>=10&&len>14){
+            if(!isHwy&&w>=12&&len>20){
               const sigGrp=Math.abs(Math.round(Math.sin(ang)))>0.5?0:1;
-              if(cStart&&len>offStart+6){
-                if(!isOneway&&w>=14&&len>offStart+12){
-                  const apLen=Math.min(18,len-offStart-2);
-                  const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
-                  ap.rotation.set(-Math.PI/2,0,ang);
-                  ap.position.set(prev.pt.x+dx*((offStart+apLen/2)/len),0.10,prev.pt.z+dz*((offStart+apLen/2)/len));
-                  scene.add(ap);
+              // 始点（prev）が交差点の場合：prevに向かって進む車線（進行方向 = ang + PI）
+              if(intStart&&!intEnd){
+                const off=Math.max(11,intStart.w*0.65);
+                if(len>off+14){
+                  const apKey='s_'+prev.id+'_'+Math.round((ang+Math.PI)*2);
+                  if(!placedApKeys.has(apKey)){
+                    placedApKeys.add(apKey);
+                    if(!isOneway&&w>=14){
+                      const apLen=Math.min(18,len-off-2);
+                      const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
+                      ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
+                      ap.position.set(prev.pt.x+dx*((off+apLen/2)/len),0.10,prev.pt.z+dz*((off+apLen/2)/len));
+                      scene.add(ap);
+                    }
+                    // 進行方向（prev向き）から見て左側歩道（+cos, -sin）に立ち、アームを車道側（右）へ伸ばして手前を向く
+                    const sx=prev.pt.x+dx*(off/len)+Math.cos(ang)*(w/2+1.2);
+                    const sz=prev.pt.z+dz*(off/len)-Math.sin(ang)*(w/2+1.2);
+                    pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
+                  }
                 }
-                const sx=prev.pt.x+dx*(offStart/len)+Math.cos(ang)*(w/2+1.2);
-                const sz=prev.pt.z+dz*(offStart/len)-Math.sin(ang)*(w/2+1.2);
-                const sk=Math.round(sx/12)+','+Math.round(sz/12);
-                if(!placedSigKeys.has(sk)){placedSigKeys.add(sk);pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});}
               }
-              if(cEnd&&len>offEnd+6){
-                if(!isOneway&&w>=14&&len>offEnd+12){
-                  const apLen=Math.min(18,len-offEnd-2);
-                  const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
-                  ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
-                  ap.position.set(pt.x-dx*((offEnd+apLen/2)/len),0.10,pt.z-dz*((offEnd+apLen/2)/len));
-                  scene.add(ap);
+              // 終点（pt）が交差点の場合：ptに向かって進む車線（進行方向 = ang）
+              if(intEnd&&!intStart){
+                const off=Math.max(11,intEnd.w*0.65);
+                if(len>off+14){
+                  const apKey='e_'+id+'_'+Math.round(ang*2);
+                  if(!placedApKeys.has(apKey)){
+                    placedApKeys.add(apKey);
+                    if(!isOneway&&w>=14){
+                      const apLen=Math.min(18,len-off-2);
+                      const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
+                      ap.rotation.set(-Math.PI/2,0,ang);
+                      ap.position.set(pt.x-dx*((off+apLen/2)/len),0.10,pt.z-dz*((off+apLen/2)/len));
+                      scene.add(ap);
+                    }
+                    // 進行方向（pt向き）から見て左側歩道（-cos, +sin）に立ち、アームを車道側（右）へ伸ばして手前を向く
+                    const sx=pt.x-dx*(off/len)-Math.cos(ang)*(w/2+1.2);
+                    const sz=pt.z-dz*(off/len)+Math.sin(ang)*(w/2+1.2);
+                    pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
+                  }
                 }
-                const sx=pt.x-dx*(offEnd/len)-Math.cos(ang)*(w/2+1.2);
-                const sz=pt.z-dz*(offEnd/len)+Math.sin(ang)*(w/2+1.2);
-                const sk=Math.round(sx/12)+','+Math.round(sz/12);
-                if(!placedSigKeys.has(sk)){placedSigKeys.add(sk);pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});}
               }
             }
           }
