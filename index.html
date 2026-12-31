@@ -561,23 +561,39 @@ pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
   ms.textContent='新宿広域実測 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
   mapReady=true;checkReady();
 })();
-const spL=new THREE.SpotLight(0xfff7ed,140,140,0.62,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,28);
-const spR=new THREE.SpotLight(0xfff7ed,140,140,0.62,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,28);
+const spL=new THREE.SpotLight(0xe0f2fe,180,160,0.58,0.45,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,30);
+const spR=new THREE.SpotLight(0xe0f2fe,180,160,0.58,0.45,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,30);
 body.add(spL,spL.target,spR,spR.target);
-const tMat=new THREE.MeshBasicMaterial({color:0xaa0000}),tgMat=new THREE.MeshBasicMaterial({color:0xff2222,transparent:true,opacity:0});
-const tGrp=new THREE.Group();body.add(tGrp);const bLt=new THREE.PointLight(0xff1111,2.5,9);body.add(bLt);
-function mkTail(w,h,mz){
-  tGrp.clear();const y=h*0.655,z=mz-0.01;
-  [{x:w*0.335,r:w*0.043},{x:w*0.235,r:w*0.034},{x:-w*0.335,r:w*0.043},{x:-w*0.235,r:w*0.034}].forEach(a=>{
-    const rg=new THREE.Mesh(new THREE.RingGeometry(a.r*0.44,a.r,24),tMat);rg.position.set(a.x,y,z);rg.rotation.y=Math.PI;
-    const gl=new THREE.Mesh(new THREE.CircleGeometry(a.r*1.25,24),tgMat);gl.position.set(a.x,y,z-0.004);gl.rotation.y=Math.PI;
-    tGrp.add(rg,gl);
-  });
-  bLt.position.set(0,y,z-0.3);
-}
-mkTail(1.8,1.36,-2.25);
 
-const syncLight=()=>{spL.visible=spR.visible=lightOn;lb.textContent=lightOn?'💡 LIGHT: ON':'💡 LIGHT: OFF';};
+const headFlareTex=mkTex(256,256,(g,w,h)=>{
+  const grd=g.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);
+  grd.addColorStop(0,'rgba(255,255,255,1.0)');
+  grd.addColorStop(0.16,'rgba(224,242,254,0.95)');
+  grd.addColorStop(0.38,'rgba(147,197,253,0.45)');
+  grd.addColorStop(0.70,'rgba(96,165,250,0.12)');
+  grd.addColorStop(1,'rgba(59,130,246,0)');
+  g.fillStyle=grd;g.fillRect(0,0,w,h);
+  const streak=g.createLinearGradient(0,h/2,w,h/2);
+  streak.addColorStop(0,'rgba(186,230,253,0)');
+  streak.addColorStop(0.35,'rgba(224,242,254,0.28)');
+  streak.addColorStop(0.5,'rgba(255,255,255,0.65)');
+  streak.addColorStop(0.65,'rgba(224,242,254,0.28)');
+  streak.addColorStop(1,'rgba(186,230,253,0)');
+  g.fillStyle=streak;g.fillRect(0,h*0.44,w,h*0.12);
+});
+const headFlareMat=new THREE.SpriteMaterial({
+  map:headFlareTex,color:0xffffff,transparent:true,
+  blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false
+});
+const headFlareGrp=new THREE.Group();body.add(headFlareGrp);
+
+const tGrp=new THREE.Group();body.add(tGrp);
+const bLt=new THREE.PointLight(0xff1111,2.5,5);body.add(bLt);
+
+const syncLight=()=>{
+  spL.visible=spR.visible=headFlareGrp.visible=lightOn;
+  lb.textContent=lightOn?'💡 LIGHT: ON':'💡 LIGHT: OFF';
+};
 lb.onclick=()=>{lightOn=!lightOn;syncLight();};
 vb.onclick=()=>{vm=(vm+1)%3;vb.textContent=vm===0?'📷 VIEW: 後方':vm===1?'📷 VIEW: ボンネット':'📷 VIEW: 車内';};
 tb.onclick=()=>{
@@ -598,13 +614,29 @@ tb.onclick=()=>{
 };
 
 setTimeout(()=>{if(!carReady){carReady=true;checkReady();}},6000);
+
 const mgr=new THREE.LoadingManager();mgr.setURLModifier(u=>u.replace('./textures/','./').replace('textures/',''));
 let cd={w:1.8,h:1.36,maxZ:2.3,minZ:-2.3},tailMats=[];
 new GLTFLoader(mgr).load('./scene.gltf',g=>{
   const m=g.scene,box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
   const sc=4.6/Math.max(sz.x,sz.y,sz.z);m.scale.setScalar(sc);m.position.set(-ct.x*sc,-box.min.y*sc,-ct.z*sc);body.add(m);
   m.updateMatrixWorld(true);const fb=new THREE.Box3().setFromObject(m);
-  cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};tGrp.visible=false;
+  cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};
+  tGrp.visible=false;
+
+  headFlareGrp.clear();
+  const hy=cd.h*0.49, hz=cd.maxZ-0.14;
+  [cd.w*0.33, -cd.w*0.33].forEach(hx=>{
+    const spMain=new THREE.Sprite(headFlareMat);
+    spMain.position.set(hx,hy,hz);
+    spMain.scale.set(0.95,0.52,1);
+    const spSub=new THREE.Sprite(headFlareMat);
+    spSub.position.set(hx*0.76,hy-0.01,hz+0.03);
+    spSub.scale.set(0.55,0.34,1);
+    headFlareGrp.add(spMain,spSub);
+  });
+  bLt.position.set(0,cd.h*0.64,cd.minZ-0.25);
+
   const wNodes=[],sNodes=[];
   const headMats=[];
   window._headMats=headMats;
@@ -612,22 +644,24 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
     if(o.isMesh&&o.material&&o.material.roughness!==undefined){
       o.material.roughness=Math.min(o.material.roughness,0.28);
     }
-    if(o.isMesh&&o.material&&!/meter|gauge|dash|interior|cockpit|tire|wheel/i.test(o.name)){
+    if(o.isMesh&&o.material&&!/meter|gauge|dash|interior|cockpit|tire|wheel|wing|spoiler/i.test(o.name)){
       const wb=new THREE.Box3().setFromObject(o);
       const wc=wb.getCenter(new THREE.Vector3());
       const wsz=wb.getSize(new THREE.Vector3());
-      // 1. リアのテールランプ（赤レンズ化＋ハイマウント下の4灯を真円リング発光）
-      if(wc.z<cd.minZ+0.48&&wc.y>cd.h*0.44&&wc.y<cd.h*0.88&&wsz.x>cd.w*0.50){
+
+      if(wc.z<cd.minZ+0.42 && wc.y>cd.h*0.48 && wc.y<cd.h*0.73 && wb.max.y<cd.h*0.76 && wsz.x>cd.w*0.45 && wsz.y<cd.h*0.24){
         o.material=o.material.clone();
-        if(o.material.color)o.material.color.setHex(0xdc2626);
-        o.material.emissive=new THREE.Color(0xff1a1a);
-        const cxOut=(cd.w*0.335).toFixed(3),cxIn=(cd.w*0.235).toFixed(3),cy=(cd.h*0.655).toFixed(3);
-        const rOut=(cd.w*0.045).toFixed(3),rIn=(cd.w*0.035).toFixed(3),hiY=(cd.h*0.76).toFixed(3);
+        o.material.emissive=new THREE.Color(0xff1414);
+        const cxOut=(cd.w*0.332).toFixed(3),cxIn=(cd.w*0.232).toFixed(3),cy=(cd.h*0.645).toFixed(3);
+        const rOut=(cd.w*0.044).toFixed(3),rIn=(cd.w*0.034).toFixed(3),maxTailY=(cd.h*0.74).toFixed(3);
         o.material.onBeforeCompile=s=>{
           s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;');
           s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
           s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCarPos;\nuniform float uCarHd;');
-          s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 rel=vWPos-uCarPos;\nfloat cs=cos(-uCarHd),sn=sin(-uCarHd);\nfloat lx=rel.x*cs-rel.z*sn;\nfloat d1=abs(length(vec2(abs(lx)-'+cxOut+',rel.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(lx)-'+cxIn+',rel.y-'+cy+'))-'+rIn+');\nfloat ring=rel.y>'+hiY+'?1.0:smoothstep(0.017,0.005,min(d1,d2));\ntotalEmissiveRadiance*=ring;');
+          s.fragmentShader=s.fragmentShader.replace(
+            '#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\nvec3 rel=vWPos-uCarPos;\nfloat cs=cos(-uCarHd),sn=sin(-uCarHd);\nfloat lx=rel.x*cs-rel.z*sn;\nfloat d1=abs(length(vec2(abs(lx)-'+cxOut+',rel.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(lx)-'+cxIn+',rel.y-'+cy+'))-'+rIn+');\nfloat ring=rel.y>'+maxTailY+'?0.0:smoothstep(0.015,0.004,min(d1,d2));\ntotalEmissiveRadiance*=ring;'
+          );
           s.uniforms.uCarPos={value:car.position};
           s.uniforms.uCarHd={value:0};
           o.userData.uTail=s.uniforms;
@@ -635,11 +669,11 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
         window._tailObjs=(window._tailObjs||[]);window._tailObjs.push(o);
         tailMats.push(o.material);
       }
-      // 2. フロントのヘッドライト（左右一体メッシュ対応・青白く高輝度発光）
+
       if(wc.z>cd.maxZ-0.75&&wc.y>cd.h*0.36&&wc.y<cd.h*0.62&&wsz.x>cd.w*0.48&&wsz.y<cd.h*0.26){
         o.material=o.material.clone();
-        o.material.emissive=new THREE.Color(0xdbeafe);
-        o.material.emissiveIntensity=lightOn?4.5:0.0;
+        o.material.emissive=new THREE.Color(0xe0f2fe);
+        o.material.emissiveIntensity=lightOn?5.2:0.0;
         headMats.push(o.material);
       }
     }
@@ -663,7 +697,6 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
   }
   carReady=true;checkReady();
 },undefined,()=>{loadMsg.textContent='車データ読込エラー';carReady=true;checkReady();});
-
 const inp={l:0,r:0,g:0,b:0};
 const bind=(id,k)=>{const el=document.getElementById(id);const on=e=>{e.preventDefault();inp[k]=1;el.classList.add('on');};const off=e=>{e.preventDefault();inp[k]=0;el.classList.remove('on');};el.ontouchstart=el.onmousedown=on;el.ontouchend=el.onmouseup=off;};
 bind('l','l');bind('r','r');bind('gas','g');bind('brk','b');
@@ -740,7 +773,7 @@ const clk=new THREE.Clock();
   body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-latG*0.055,6*dt);
   const targetPitch=inp.g&&v>0?-0.014:inp.b&&v>0.5?0.026:0;
   body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,targetPitch,6*dt);
-  tMat.color.setHex(inp.b?0xff3333:lightOn?0xaa0000:0x330000);tgMat.opacity=inp.b?0.85:lightOn?0.2:0;
+  
   bLt.distance=2.0;bLt.intensity=inp.b?8:lightOn?1.5:0;
   carLight.intensity=lightOn?0.6:0.0;
   tailMats.forEach(mt=>mt.emissiveIntensity=inp.b?3.2:lightOn?0.75:0.0);
