@@ -606,10 +606,8 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
   cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};tGrp.visible=false;
   const wNodes=[],sNodes=[];
   m.traverse(o=>{
-    if(o.isMesh&&o.material){
-      const mats=Array.isArray(o.material)?o.material:[o.material];
-      mats.forEach(mt=>{if(mt.roughness!==undefined)mt.roughness=Math.min(mt.roughness,0.28);const c=mt.color;if(/tail|brake|rear_light|stop/i.test(o.name+' '+mt.name)||(c&&c.r>0.45&&c.g<0.2&&c.b<0.2)){mt.emissive=new THREE.Color(0xff1111);mt.emissiveIntensity=0.4;tailMats.push(mt);}});
-    }
+    if(o.isMesh&&o.material&&o.material.roughness!==undefined)o.material.roughness=Math.min(o.material.roughness,0.28);
+    if(o.isMesh&&o.material&&o.material.color&&o.material.color.r>0.45&&o.material.color.g<0.2&&o.material.color.b<0.2){o.material.emissive=new THREE.Color(0xff1111);tailMats.push(o.material);}
     const n=o.name.toLowerCase();
     if(/steer|cockpit_wheel|handwheel/.test(n))sNodes.push(o);
     else if(/wheel|tire|tyre|rim|brake|disc|caliper/.test(n)){
