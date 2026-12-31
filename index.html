@@ -67,21 +67,26 @@ const dl=new THREE.DirectionalLight(0xffd8b0,1.15);dl.position.set(200,500,200);
 const gnd=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:0x141218,roughness:0.92}));
 gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 const lat0=35.6915,lon0=139.6995;
-const plateauUrl=['https:','','assets.cms.plateau.reearth.io','assets','4f','702958-5d19-4d40-965a-99f3185b818c','13104_shinjuku-ku_pref_2023_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2','tileset.json'].join('/');
+const plateauUrl=['https:','','plateau.geospatial.jp','main','data','3d-tiles','bldg','13100_tokyo','13104_shinjuku-ku','low_resolution','tileset.json'].join('/');
 const tilesRenderer=new TilesRenderer(plateauUrl);
 tilesRenderer.setCamera(camera);tilesRenderer.setResolutionFromRenderer(camera,renderer);
 tilesRenderer.errorTarget=12;tilesRenderer.lruCache.maxSize=400;
 scene.add(tilesRenderer.group);
 let tileCnt=0;
-tilesRenderer.addEventListener('load-model',()=>{tileCnt++;st.textContent='PLATEAU読込成功: '+tileCnt+'区画';});
+tilesRenderer.addEventListener('load-model',({scene:s})=>{
+  tileCnt++;st.textContent='PLATEAU読込成功: '+tileCnt+'区画';
+  s.traverse(o=>{if(o.isMesh&&o.material){o.material.roughness=0.8;o.material.metalness=0.05;}});
+});
 tilesRenderer.addEventListener('load-error',()=>{st.textContent='PLATEAU通信エラー';});
 (()=>{
   const radLat=lat0*Math.PI/180,radLon=lon0*Math.PI/180,a=6378137.0,f=1/298.257223563,e2=f*(2-f),N=a/Math.sqrt(1-e2*Math.sin(radLat)*Math.sin(radLat)),h0=36.5;
-  const cx=(N+h0)*Math.cos(radLat)*Math.cos(radLon),cy=(N+h0)*Math.cos(radLat)*Math.sin(radLon),cz=(N*(1-e2)+h0)*Math.sin(radLat);
-  const east=new THREE.Vector3(-Math.sin(radLon),Math.cos(radLon),0).normalize(),up=new THREE.Vector3(Math.cos(radLat)*Math.cos(radLon),Math.cos(radLat)*Math.sin(radLon),Math.sin(radLat)).normalize(),south=new THREE.Vector3().crossVectors(up,east).normalize();
-  tilesRenderer.group.matrixAutoUpdate=false;
-  tilesRenderer.group.matrix.multiplyMatrices(new THREE.Matrix4().makeBasis(east,up,south).transpose(),new THREE.Matrix4().makeTranslation(-cx,-cy,-cz));
-  tilesRenderer.group.updateMatrixWorld(true);
+  const target=new THREE.Vector3((N+h0)*Math.cos(radLat)*Math.cos(radLon),(N+h0)*Math.cos(radLat)*Math.sin(radLon),(N*(1-e2)+h0)*Math.sin(radLat));
+  const up=target.clone().normalize();
+  const east=new THREE.Vector3(-Math.sin(radLon),Math.cos(radLon),0).normalize();
+  const south=new THREE.Vector3().crossVectors(up,east).normalize();
+  const m=new THREE.Matrix4().makeBasis(east,up,south).transpose();
+  tilesRenderer.group.quaternion.setFromRotationMatrix(m);
+  tilesRenderer.group.position.copy(target).applyQuaternion(tilesRenderer.group.quaternion).negate();
 })();
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
 const carLight=new THREE.PointLight(0xdbeafe,3.2,8);carLight.position.set(0,2.6,-1.2);body.add(carLight);
@@ -317,11 +322,8 @@ function checkReady(){
 }
 
 function buildFallbackShinjuku(){
-  let roadCnt=0,bldgCnt=0,sigCnt=0;
+  let roadCnt=0,sigCnt=0;
   const grid=[-600,-400,-200,0,200,400,600];
-  const fbGlass=mGlass.clone();fbGlass.map=tPhotoGlass.clone();fbGlass.map.needsUpdate=true;fbGlass.map.repeat.set(2,5);fbGlass.emissiveMap=fbGlass.map;
-  const fbOffice=mOffice.clone();fbOffice.map=tPhotoOffice.clone();fbOffice.map.needsUpdate=true;fbOffice.map.repeat.set(2,3);fbOffice.emissiveMap=fbOffice.map;
-
   grid.forEach(pos=>{
     const isMain=(pos===0||Math.abs(pos)===200),w=isMain?22:14,y=isMain?0.06:0.045;
     const tH=(isMain?mainRoadTex:roadTex).clone();tH.needsUpdate=true;tH.repeat.set(1,64);
@@ -340,12 +342,12 @@ function buildFallbackShinjuku(){
       centerMesh.rotation.set(-Math.PI/2,0,0);centerMesh.position.set(pos2,0.11,pos);scene.add(centerMesh);
       [0,Math.PI/2,Math.PI,-Math.PI/2].forEach((dir,di)=>{
         const ap=new THREE.Mesh(new THREE.PlaneGeometry(w,22),approachMat);
-        ap.rotation.set(-Math.PI/2,0,dir+Math.PI);
+        ap.rotation.set(-Math.PI/2,0,dir);
         ap.position.set(pos2+Math.sin(dir)*(cwSize/2+11),0.115,pos+Math.cos(dir)*(cwSize/2+11));
         scene.add(ap);
         sigCnt++;
-        const sx=pos2-Math.sin(dir)*(cwSize/2+2)-Math.cos(dir)*(w/2+1.2);
-        const sz=pos-Math.cos(dir)*(cwSize/2+2)+Math.sin(dir)*(w/2+1.2);
+        const sx=pos2+Math.sin(dir)*(cwSize/2+1.5)+Math.cos(dir)*(w/2+1.2);
+        const sz=pos+Math.cos(dir)*(cwSize/2+1.5)-Math.sin(dir)*(w/2+1.2);
         addTrafficLight(sx,sz,dir,di%2);
       });
     });
@@ -354,19 +356,15 @@ function buildFallbackShinjuku(){
     for(let gz=-600;gz<600;gz+=200){
       for(let bx=28;bx<=148;bx+=42){
         for(let bz=28;bz<=148;bz+=42){
-          bldgCnt++;const cx=gx+bx,cz=gz+bz,bw=32,bd=32;
-          const ht=(Math.abs(cx)<300&&Math.abs(cz)<300)?85+((bldgCnt*17)%110):22+((bldgCnt*13)%45);
-          const bm=new THREE.Mesh(new THREE.BoxGeometry(bw,ht,bd),ht>70?fbGlass:fbOffice);bm.position.set(cx,ht/2,cz);scene.add(bm);
+          const cx=gx+bx,cz=gz+bz,bw=32,bd=32;
           const poly=[{x:cx-bw/2,z:cz-bd/2},{x:cx+bw/2,z:cz-bd/2},{x:cx+bw/2,z:cz+bd/2},{x:cx-bw/2,z:cz+bd/2}];
           bldgPolys.push({minX:cx-bw/2,maxX:cx+bw/2,minZ:cz-bd/2,maxZ:cz+bd/2,poly});
-          if(bldgCnt%2===0){const sign=new THREE.Mesh(new THREE.BoxGeometry(1.4,7.5,0.45),signMats[bldgCnt%signMats.length]);sign.position.set(cx+bw/2+0.7,10,cz);scene.add(sign);}
-          if(ht>80){const bc=new THREE.Mesh(new THREE.SphereGeometry(0.9,8,8),beaconMat);bc.position.set(cx,ht+1.2,cz);scene.add(bc);beacons.push(bc);}
         }
       }
     }
   }
   car.position.set(5.5,0.08,-120);hd=0;car.rotation.y=0;
-  ms.textContent='新宿モデル都市 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
+  ms.textContent='新宿PLATEAU 道路'+roadCnt+'本 / 信号'+sigCnt+'基';
 }
 const chunks=new Map();
 const addToChunk=(x,z,obj)=>{
