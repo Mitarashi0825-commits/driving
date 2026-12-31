@@ -453,10 +453,12 @@ const addToChunk=(x,z,obj)=>{
                 const swR=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,swLen),walkMat);swR.rotation.y=ang;swR.position.set(mx-nx,0.06,mz-nz);
                 addToChunk(mx,mz,swL);addToChunk(mx,mz,swR);
               }
-              if(len>26&&propIdx++%2===0){
-                const lx=Math.cos(ang)*(w/2+0.9),lz=-Math.sin(ang)*(w/2+0.9);
+              if(len>20&&propIdx++%2===0){
+                const lx=Math.cos(ang)*(w/2+1.8),lz=-Math.sin(ang)*(w/2+1.8);
                 pendingProps.push({type:'lamp',x:mx+lx,z:mz+lz,ang:ang+Math.PI});
-                pendingProps.push({type:'tree',x:mx+Math.cos(ang)*(w/2+2.0),z:mz-Math.sin(ang)*(w/2+2.0),ang:0});
+                pendingProps.push({type:'lamp',x:mx-lx,z:mz-lz,ang:ang});
+                pendingProps.push({type:'tree',x:mx+Math.cos(ang)*(w/2+2.6),z:mz-Math.sin(ang)*(w/2+2.6),ang:0});
+                pendingProps.push({type:'tree',x:mx-Math.cos(ang)*(w/2+2.6),z:mz+Math.sin(ang)*(w/2+2.6),ang:0});
               }
             }
             if(isHwy){
@@ -464,14 +466,14 @@ const addToChunk=(x,z,obj)=>{
               if(propIdx++%3===0)pendingPiers.push({x:mx,y:y,z:mz});
             }
 
-            // 本物の交差点ノード（rawIntsに一致する点）に直結する道路の流入側に交差点標示と信号機を配置
+            // 本物の交差点ノードに直結する道路の流入側に交差点標示と信号機を配置
             const intStart=rawInts.find(r=>r.id===prev.id);
             const intEnd=rawInts.find(r=>r.id===id);
 
             if(!isHwy&&w>=10&&len>=12){
               const sigGrp=Math.abs(Math.round(Math.sin(ang)))>0.5?0:1;
               if(intStart){
-                const off=Math.min(len*0.42,Math.max(8,intStart.w*0.52));
+                const off=Math.min(len*0.42,Math.max(9,intStart.w*0.58));
                 const apKey='s_'+prev.id+'_'+Math.round((ang+Math.PI)*2);
                 if(!placedApKeys.has(apKey)){
                   placedApKeys.add(apKey);
@@ -484,13 +486,13 @@ const addToChunk=(x,z,obj)=>{
                       scene.add(ap);
                     }
                   }
-                  const sx=prev.pt.x+dx*(off/len)+Math.cos(ang)*(w/2+1.2);
-                  const sz=prev.pt.z+dz*(off/len)-Math.sin(ang)*(w/2+1.2);
+                  const sx=prev.pt.x+dx*(off/len)+Math.cos(ang)*(w/2+2.2);
+                  const sz=prev.pt.z+dz*(off/len)-Math.sin(ang)*(w/2+2.2);
                   pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
                 }
               }
               if(intEnd){
-                const off=Math.min(len*0.42,Math.max(8,intEnd.w*0.52));
+                const off=Math.min(len*0.42,Math.max(9,intEnd.w*0.58));
                 const apKey='e_'+id+'_'+Math.round(ang*2);
                 if(!placedApKeys.has(apKey)){
                   placedApKeys.add(apKey);
@@ -503,8 +505,8 @@ const addToChunk=(x,z,obj)=>{
                       scene.add(ap);
                     }
                   }
-                  const sx=pt.x-dx*(off/len)-Math.cos(ang)*(w/2+1.2);
-                  const sz=pt.z-dz*(off/len)+Math.sin(ang)*(w/2+1.2);
+                  const sx=pt.x-dx*(off/len)-Math.cos(ang)*(w/2+2.2);
+                  const sz=pt.z-dz*(off/len)+Math.sin(ang)*(w/2+2.2);
                   pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
                 }
               }
@@ -524,7 +526,7 @@ const addToChunk=(x,z,obj)=>{
   });
 
   pendingProps.forEach(p=>{
-    const onRoad=allGroundSegs.some(g=>distToSeg(p.x,p.z,g.ax,g.az,g.bx,g.bz)<g.halfW-1.6);
+    const onRoad=allGroundSegs.some(g=>distToSeg(p.x,p.z,g.ax,g.az,g.bx,g.bz)<g.halfW-1.3);
     if(onRoad)return;
     if(p.type==='lamp')addStreetLamp(p.x,p.z,p.ang);
     else if(p.type==='tree')addRealTree(p.x,p.z);
