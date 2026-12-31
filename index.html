@@ -521,6 +521,24 @@ function buildFallbackShinjuku(){
       const sign=new THREE.Mesh(new THREE.BoxGeometry(1.4,Math.min(ht*0.42,8.5),0.45),signMats[bldgCnt%signMats.length]);
       sign.position.set(maxX+0.6,Math.min(ht*0.5,12),cz);scene.add(sign);
     }
+    if(ht>75){const bc=new THREE.Mesh(new THREE.SphereGeometry(0.9,8,8),beaconMat);bc.position.set(cx,ht+1.2,cz);scene.add(bc);beacons.push(bc);}
+  });
+
+  for(let i=0;i<70;i++){
+    const a=(i/70)*Math.PI*2,dist=1050+Math.sin(i*7)*250;
+    const h=60+Math.abs(Math.cos(i*3))*130,w=35+Math.abs(Math.sin(i*5))*35;
+    const bg=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),i%2===0?mGlass:mOffice);bg.position.set(Math.cos(a)*dist,h/2,Math.sin(a)*dist);scene.add(bg);
+  }
+  let best=null,maxL=-1;
+  for(const s of mainSegs){
+    const lx=s.x+Math.cos(s.ang)*5.5,lz=s.z-Math.sin(s.ang)*5.5;
+    const hitB=bldgPolys.some(b=>lx>b.minX&&lx<b.maxX&&lz>b.minZ&&lz<b.maxZ&&pointInPoly(lx,lz,b.poly));
+    if(!hitB&&s.len>maxL){maxL=s.len;best={x:lx,z:lz,ang:s.ang};}
+  }
+  if(best){car.position.set(best.x,0.08,best.z);hd=best.ang;car.rotation.y=hd;}
+  ms.textContent='新宿実測 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
+  mapReady=true;checkReady();
+})();
 const spL=new THREE.SpotLight(0xfff7ed,140,140,0.62,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,28);
 const spR=new THREE.SpotLight(0xfff7ed,140,140,0.62,0.5,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,28);
 body.add(spL,spL.target,spR,spR.target);
