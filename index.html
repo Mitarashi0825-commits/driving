@@ -606,10 +606,27 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
   m.updateMatrixWorld(true);const fb=new THREE.Box3().setFromObject(m);
   cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};tGrp.visible=false;
   const wNodes=[],sNodes=[];
+  const ringEmTex=mkTex(128,128,(g,w,h)=>{
+    g.fillStyle='#1a0000';g.fillRect(0,0,w,h);
+    g.strokeStyle='#ff1e1e';g.lineWidth=18;
+    g.beginPath();g.arc(w/2,h/2,44,0,Math.PI*2);g.stroke();
+    g.strokeStyle='#ff6b6b';g.lineWidth=6;
+    g.beginPath();g.arc(w/2,h/2,44,0,Math.PI*2);g.stroke();
+  });
   m.traverse(o=>{
-    if(o.isMesh&&o.material&&o.material.roughness!==undefined)o.material.roughness=Math.min(o.material.roughness,0.28);
-    if(o.isMesh&&o.material&&o.material.color&&o.material.color.r>0.45&&o.material.color.g<0.2&&o.material.color.b<0.2){o.material.emissive=new THREE.Color(0xff1111);tailMats.push(o.material);}
-    const n=o.name.toLowerCase();
+    if(o.isMesh&&o.material&&o.material.roughness!==undefined){
+      o.material.roughness=Math.min(o.material.roughness,0.28);
+    }
+    if(o.isMesh&&o.material&&o.material.color){
+      const c=o.material.color;
+      if(c.r>0.45&&c.g<0.2&&c.b<0.2){
+        o.material.emissive=new THREE.Color(0xff1111);
+        if(o.geometry&&o.geometry.attributes.uv){
+          o.material.emissiveMap=ringEmTex;
+        }
+        tailMats.push(o.material);
+      }
+    }
     if(/steer|cockpit_wheel|handwheel/.test(n))sNodes.push(o);
     else if(/wheel|tire|tyre|rim|brake|disc|caliper/.test(n)){
       const wb=new THREE.Box3().setFromObject(o);
@@ -716,8 +733,10 @@ const clk=new THREE.Clock();
     const p=car.position.clone().add(new THREE.Vector3(0,cd.h*0.74,cd.maxZ*0.52).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*28,p.y-0.5,p.z+Math.cos(hd)*28);
   }else{
-    const p=car.position.clone().add(new THREE.Vector3(-cd.w*0.21,cd.h*0.86,0.06).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
-    camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*28,p.y-1.6,p.z+Math.cos(hd)*28);
+    const offset=new THREE.Vector3(-cd.w*0.21,cd.h*0.80,-0.24);
+    const p=car.position.clone().add(offset.applyAxisAngle(new THREE.Vector3(0,1,0),hd));
+    camera.position.copy(p);
+    camera.lookAt(p.x+Math.sin(hd)*28,p.y-0.8,p.z+Math.cos(hd)*28);
   }
   spd.textContent=Math.abs(Math.round(v*3.6))+' km/h';
   camera.updateMatrixWorld();
