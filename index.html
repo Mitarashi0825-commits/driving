@@ -663,10 +663,12 @@ const clk=new THREE.Clock();
 
   const kmh=Math.abs(v*3.6);
   if(inp.g){
-    const turbo=kmh<35?0.76:kmh<115?1.08:kmh<155?0.85:0.62;
+    let turbo=1.08;
+    if(kmh<35)turbo=0.76;
+    else if(kmh>155)turbo=0.62;
+    else if(kmh>115)turbo=0.85;
     const drag=0.0017*v*Math.abs(v);
-    v+=((8.6*turbo)-drag)*dt;
-  }
+    v=v+(8.6*turbo-drag)*dt;
   }else if(inp.b){
     if(v>0.4)v=Math.max(0,v-19.5*dt);
     else v=Math.max(-7.5,v-5.5*dt);
