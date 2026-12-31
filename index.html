@@ -565,21 +565,13 @@ const spL=new THREE.SpotLight(0xe0f2fe,180,160,0.58,0.45,1);spL.position.set(0.6
 const spR=new THREE.SpotLight(0xe0f2fe,180,160,0.58,0.45,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,30);
 body.add(spL,spL.target,spR,spR.target);
 
-const headFlareTex=mkTex(256,256,(g,w,h)=>{
-  const grd=g.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);
+const headFlareTex=mkTex(128,128,(g,w,h)=>{
+  const grd=g.createRadialGradient(w/2,h/2,1,w/2,h/2,w/2);
   grd.addColorStop(0,'rgba(255,255,255,1.0)');
-  grd.addColorStop(0.16,'rgba(224,242,254,0.95)');
-  grd.addColorStop(0.38,'rgba(147,197,253,0.45)');
-  grd.addColorStop(0.70,'rgba(96,165,250,0.12)');
-  grd.addColorStop(1,'rgba(59,130,246,0)');
+  grd.addColorStop(0.25,'rgba(224,242,254,0.75)');
+  grd.addColorStop(0.6,'rgba(186,230,253,0.18)');
+  grd.addColorStop(1,'rgba(186,230,253,0)');
   g.fillStyle=grd;g.fillRect(0,0,w,h);
-  const streak=g.createLinearGradient(0,h/2,w,h/2);
-  streak.addColorStop(0,'rgba(186,230,253,0)');
-  streak.addColorStop(0.35,'rgba(224,242,254,0.28)');
-  streak.addColorStop(0.5,'rgba(255,255,255,0.65)');
-  streak.addColorStop(0.65,'rgba(224,242,254,0.28)');
-  streak.addColorStop(1,'rgba(186,230,253,0)');
-  g.fillStyle=streak;g.fillRect(0,h*0.44,w,h*0.12);
 });
 const headFlareMat=new THREE.SpriteMaterial({
   map:headFlareTex,color:0xffffff,transparent:true,
@@ -588,7 +580,7 @@ const headFlareMat=new THREE.SpriteMaterial({
 const headFlareGrp=new THREE.Group();body.add(headFlareGrp);
 
 const tGrp=new THREE.Group();body.add(tGrp);
-const bLt=new THREE.PointLight(0xff1111,2.5,5);body.add(bLt);
+const bLt=new THREE.PointLight(0xff1111,1.2,3.5);body.add(bLt);
 
 const syncLight=()=>{
   spL.visible=spR.visible=headFlareGrp.visible=lightOn;
@@ -624,18 +616,19 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
   cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};
   tGrp.visible=false;
 
+  // 4枚目写真風：ヘッドライト枠内に収まるHIDプロジェクターの芯
   headFlareGrp.clear();
-  const hy=cd.h*0.49, hz=cd.maxZ-0.14;
-  [cd.w*0.33, -cd.w*0.33].forEach(hx=>{
+  const hy=cd.h*0.485, hz=cd.maxZ-0.16;
+  [cd.w*0.335, -cd.w*0.335].forEach(hx=>{
     const spMain=new THREE.Sprite(headFlareMat);
     spMain.position.set(hx,hy,hz);
-    spMain.scale.set(0.95,0.52,1);
+    spMain.scale.set(0.32,0.24,1);
     const spSub=new THREE.Sprite(headFlareMat);
     spSub.position.set(hx*0.76,hy-0.01,hz+0.03);
-    spSub.scale.set(0.55,0.34,1);
+    spSub.scale.set(0.22,0.18,1);
     headFlareGrp.add(spMain,spSub);
   });
-  bLt.position.set(0,cd.h*0.64,cd.minZ-0.25);
+  bLt.position.set(0,cd.h*0.64,cd.minZ-0.55);
 
   const wNodes=[],sNodes=[];
   const headMats=[];
@@ -649,18 +642,21 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
       const wc=wb.getCenter(new THREE.Vector3());
       const wsz=wb.getSize(new THREE.Vector3());
 
+      // テールランプ：消灯時も純正レッドを維持＋外周リングのみ強く発光
       if(wc.z<cd.minZ+0.42 && wc.y>cd.h*0.48 && wc.y<cd.h*0.73 && wb.max.y<cd.h*0.76 && wsz.x>cd.w*0.45 && wsz.y<cd.h*0.24){
         o.material=o.material.clone();
+        if(o.material.color)o.material.color.setHex(0xb91c1c);
+        o.material.roughness=0.15;
         o.material.emissive=new THREE.Color(0xff1414);
-        const cxOut=(cd.w*0.332).toFixed(3),cxIn=(cd.w*0.232).toFixed(3),cy=(cd.h*0.645).toFixed(3);
-        const rOut=(cd.w*0.044).toFixed(3),rIn=(cd.w*0.034).toFixed(3),maxTailY=(cd.h*0.74).toFixed(3);
+        const cxOut=(cd.w*0.334).toFixed(3),cxIn=(cd.w*0.232).toFixed(3),cy=(cd.h*0.642).toFixed(3);
+        const rOut=(cd.w*0.048).toFixed(3),rIn=(cd.w*0.037).toFixed(3),maxTailY=(cd.h*0.74).toFixed(3);
         o.material.onBeforeCompile=s=>{
           s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;');
           s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
           s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCarPos;\nuniform float uCarHd;');
           s.fragmentShader=s.fragmentShader.replace(
             '#include <emissivemap_fragment>',
-            '#include <emissivemap_fragment>\nvec3 rel=vWPos-uCarPos;\nfloat cs=cos(-uCarHd),sn=sin(-uCarHd);\nfloat lx=rel.x*cs-rel.z*sn;\nfloat d1=abs(length(vec2(abs(lx)-'+cxOut+',rel.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(lx)-'+cxIn+',rel.y-'+cy+'))-'+rIn+');\nfloat ring=rel.y>'+maxTailY+'?0.0:smoothstep(0.015,0.004,min(d1,d2));\ntotalEmissiveRadiance*=ring;'
+            '#include <emissivemap_fragment>\nvec3 rel=vWPos-uCarPos;\nfloat cs=cos(-uCarHd),sn=sin(-uCarHd);\nfloat lx=rel.x*cs-rel.z*sn;\nfloat d1=abs(length(vec2(abs(lx)-'+cxOut+',rel.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(lx)-'+cxIn+',rel.y-'+cy+'))-'+rIn+');\nfloat ring=rel.y>'+maxTailY+'?0.0:smoothstep(0.020,0.006,min(d1,d2));\ntotalEmissiveRadiance=vec3(1.0,0.06,0.06)*ring;'
           );
           s.uniforms.uCarPos={value:car.position};
           s.uniforms.uCarHd={value:0};
@@ -774,10 +770,10 @@ const clk=new THREE.Clock();
   const targetPitch=inp.g&&v>0?-0.014:inp.b&&v>0.5?0.026:0;
   body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,targetPitch,6*dt);
   
-  bLt.distance=2.0;bLt.intensity=inp.b?8:lightOn?1.5:0;
+  bLt.distance=3.0;bLt.intensity=inp.b?3.5:lightOn?0.6:0;
   carLight.intensity=lightOn?0.6:0.0;
-  tailMats.forEach(mt=>mt.emissiveIntensity=inp.b?3.2:lightOn?0.75:0.0);
-  if(window._headMats)window._headMats.forEach(mt=>mt.emissiveIntensity=lightOn?3.8:0.0);
+  tailMats.forEach(mt=>mt.emissiveIntensity=inp.b?4.5:lightOn?1.4:0.0);
+  if(window._headMats)window._headMats.forEach(mt=>mt.emissiveIntensity=lightOn?5.8:0.0);
   if(window._tailObjs)window._tailObjs.forEach(o=>{if(o.userData.uTail)o.userData.uTail.uCarHd.value=hd;});
   const lookAng=hd+(window._camYaw||0),lookPit=window._camPit||0;
   if(vm===0){
