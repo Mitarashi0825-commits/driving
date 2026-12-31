@@ -486,8 +486,8 @@ const addToChunk=(x,z,obj)=>{
                       scene.add(ap);
                     }
                   }
-                  const sx=prev.pt.x+dx*(off/len)+Math.cos(ang)*(w/2+2.2);
-                  const sz=prev.pt.z+dz*(off/len)-Math.sin(ang)*(w/2+2.2);
+const sx=prev.pt.x+dx*(off/len)-Math.cos(ang)*(w/2+2.2);
+const sz=prev.pt.z+dz*(off/len)+Math.sin(ang)*(w/2+2.2);
                   pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
                 }
               }
@@ -505,8 +505,8 @@ const addToChunk=(x,z,obj)=>{
                       scene.add(ap);
                     }
                   }
-                  const sx=pt.x-dx*(off/len)-Math.cos(ang)*(w/2+2.2);
-                  const sz=pt.z-dz*(off/len)+Math.sin(ang)*(w/2+2.2);
+const sx=pt.x-dx*(off/len)+Math.cos(ang)*(w/2+2.2);
+const sz=pt.z-dz*(off/len)-Math.sin(ang)*(w/2+2.2);
                   pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
                 }
               }
