@@ -61,6 +61,7 @@ document.getElementById('c').appendChild(renderer.domElement);
 
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.28,0.5,0.88);composer.addPass(bloom);
+
 const amb=new THREE.AmbientLight(0x9a88a8,1.35);scene.add(amb);
 const hemi=new THREE.HemisphereLight(0x4a385c,0x4a2d16,1.15);scene.add(hemi);
 const dl=new THREE.DirectionalLight(0xffd8b0,1.2);dl.position.set(200,500,200);scene.add(dl);
@@ -150,51 +151,6 @@ const mOffice=new THREE.MeshStandardMaterial({map:tPhotoOffice,emissiveMap:tPhot
 const shopMats=[0xd6d3d1,0xbae6fd,0xfde68a,0xbbf7d0].map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0.35,roughness:0.4}));
 const roofEquipMat=new THREE.MeshStandardMaterial({color:0x334155,roughness:0.7,metalness:0.4});
 const walkMat=new THREE.MeshStandardMaterial({color:0x2c2833,roughness:0.85});
-const guardMat=new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:0.5,roughness:0.4});
-const treeLeafMat=new THREE.MeshStandardMaterial({color:0x1b3822,roughness:0.85});
-const trunkMat=new THREE.MeshStandardMaterial({color:0x2d221b,roughness:0.9});
-const crossMat=new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2});
-const poleMat=new THREE.MeshStandardMaterial({color:0x3f4756,metalness:0.6,roughness:0.4});
-const hwyWallMat=new THREE.MeshStandardMaterial({color:0x475569,roughness:0.75});
-const girderMat=new THREE.MeshStandardMaterial({color:0x183a30,roughness:0.55});
-const medMat=new THREE.MeshStandardMaterial({color:0x3f3d47,roughness:0.7});
-const beaconMat=new THREE.MeshBasicMaterial({color:0xff1744});
-const sigBoxMat=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:0.5});
-const sigOffMat=new THREE.MeshBasicMaterial({color:0x111827});
-const sigRedMat=new THREE.MeshBasicMaterial({color:0xff2222});
-const sigBluMat=new THREE.MeshBasicMaterial({color:0x00e5ff});
-
-function addTrafficLight(x,z,ang,isGreen){
-  const grp=new THREE.Group();grp.position.set(x,0,z);grp.rotation.y=ang;
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.14,5.6,8),poleMat);pole.position.y=2.8;
-  const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,3.6,8),poleMat);arm.rotation.z=Math.PI/2;arm.position.set(-1.7,5.2,0);
-  const box=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.48,0.34),sigBoxMat);box.position.set(-2.6,5.2,0);
-  const lBlu=new THREE.Mesh(new THREE.CircleGeometry(0.15,12),isGreen?sigBluMat:sigOffMat);lBlu.position.set(-3.08,5.2,0.18);
-  const lYel=new THREE.Mesh(new THREE.CircleGeometry(0.15,12),sigOffMat);lYel.position.set(-2.6,5.2,0.18);
-  const lRed=new THREE.Mesh(new THREE.CircleGeometry(0.15,12),!isGreen?sigRedMat:sigOffMat);lRed.position.set(-2.12,5.2,0.18);
-  if(isGreen)sigGreens.push(lBlu);else sigReds.push(lRed);
-  const namePlate=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.28,0.08),crossMat);namePlate.position.set(-1.4,5.2,0.1);
-  grp.add(pole,arm,box,lBlu,lYel,lRed,namePlate);scene.add(grp);
-}
-
-function addStreetLamp(x,z,ang){
-  const grp=new THREE.Group();grp.position.set(x,0,z);grp.rotation.y=ang;
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,6.8,8),poleMat);pole.position.y=3.4;
-  const arm=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.14,0.18),poleMat);arm.position.set(-0.85,6.75,0);
-  const bulb=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.12,0.26),new THREE.MeshBasicMaterial({color:0xfbbf24}));bulb.position.set(-1.55,6.68,0);
-  const sp=new THREE.Sprite(lampSpriteMat);sp.position.set(-1.55,6.5,0);sp.scale.set(7.5,7.5,1);
-  lampSprites.push(sp);grp.add(pole,arm,bulb,sp);scene.add(grp);
-}
-
-function pointInPoly(x,z,pts){
-  let inside=false;
-  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
-    const xi=pts[i].x,zi=pts[i].z,xj=pts[j].x,zj=pts[j].z;
-    if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi+1e-9)+xi))inside=!inside;
-  }
-  return inside;
-}
-
 let mapReady=false,carReady=false;
 function checkReady(){
   if(mapReady&&carReady){
@@ -203,17 +159,18 @@ function checkReady(){
     startBtn.disabled=false;
   }
 }
+setTimeout(()=>{if(!mapReady){mapReady=true;checkReady();}},6000);
 
 (async()=>{
   const lat0=35.6915,lon0=139.6995;
   const toXZ=(la,lo)=>({x:(lo-lon0)*111320*Math.cos(lat0*Math.PI/180),z:-(la-lat0)*110540});
-  const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A25%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%7Cresidential%22%5D(35.6830%2C139.6880%2C35.7000%2C139.7110)%3Bway%5B%22building%22%5D(35.6835%2C139.6885%2C35.6995%2C139.7105)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
+  const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A20%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%7Cresidential%22%5D(35.6830%2C139.6880%2C35.7000%2C139.7110)%3Bway%5B%22building%22%5D(35.6835%2C139.6885%2C35.6995%2C139.7105)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
   const ep1=['https:','','overpass-api.de','api','interpreter'].join('/');
   const ep2=['https:','','overpass.kumi.systems','api','interpreter'].join('/');
   let data=null;
   try{const r=await fetch(ep1,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}
   if(!data){try{const r=await fetch(ep2,{method:'POST',body:q});if(r.ok)data=await r.json();}catch(e){}}
-  if(!data){loadMsg.textContent='地図取得失敗（再読み込みしてください）';return;}
+  if(!data){loadMsg.textContent='地図取得失敗（そのまま走行可能）';mapReady=true;checkReady();return;}
 
   const nodes=new Map(),nodeUsage=new Map(),nodeMaxW=new Map();
   data.elements.forEach(e=>{
@@ -297,7 +254,17 @@ function checkReady(){
                 const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.22,2.5,6),trunkMat);trunk.position.set(tx,1.25,tz);
                 const crown=new THREE.Mesh(new THREE.DodecahedronGeometry(1.65,1),treeLeafMat);crown.scale.set(1,1.35,1);crown.position.set(tx,3.6,tz);
                 scene.add(trunk,crown);
-    else if(e.tags&&e.tags.building&&pts.length>=3){
+              }
+            }
+            if(isHwy){
+              const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyWallMat);side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
+              if(propIdx++%3===0){const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyWallMat);pier.position.set(mx,y/2,mz);scene.add(pier);}
+            }
+          }
+        }
+        prev={id,pt};
+      });
+    }else if(e.tags&&e.tags.building&&pts.length>=3){
       bldgCnt++;
       const poly=pts.map(o=>o.pt);
       const shp=new THREE.Shape();let first=true;
@@ -369,6 +336,7 @@ tb.onclick=()=>{
     lampSprites.forEach(s=>s.visible=false);lightOn=false;syncLight();tb.textContent='☀️ TIME: 昼間';
   }
 };
+setTimeout(()=>{if(!carReady){carReady=true;checkReady();}},6000);
 const mgr=new THREE.LoadingManager();mgr.setURLModifier(u=>u.replace('./textures/','./').replace('textures/',''));
 let cd={w:1.8,h:1.36,maxZ:2.3,minZ:-2.3};
 new GLTFLoader(mgr).load('./scene.gltf',g=>{
@@ -398,7 +366,7 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
     p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
   }
   carReady=true;checkReady();
-},undefined,()=>{loadMsg.textContent='車データ読込エラー';});
+},undefined,()=>{loadMsg.textContent='車データ読込エラー';carReady=true;checkReady();});
 const inp={l:0,r:0,g:0,b:0};
 const bind=(id,k)=>{const el=document.getElementById(id);const on=e=>{e.preventDefault();inp[k]=1;el.classList.add('on');};const off=e=>{e.preventDefault();inp[k]=0;el.classList.remove('on');};el.ontouchstart=el.onmousedown=on;el.ontouchend=el.onmouseup=off;};
 bind('l','l');bind('r','r');bind('gas','g');bind('brk','b');
