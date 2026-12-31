@@ -464,52 +464,48 @@ const addToChunk=(x,z,obj)=>{
               if(propIdx++%3===0)pendingPiers.push({x:mx,y:y,z:mz});
             }
 
-            // 本物の交差点ノード（rawIntsに一致する点）に直結する広い道路の流入側だけに1回ずつ交差点標示と信号機を配置
+            // 本物の交差点ノード（rawIntsに一致する点）に直結する道路の流入側に交差点標示と信号機を配置
             const intStart=rawInts.find(r=>r.id===prev.id);
             const intEnd=rawInts.find(r=>r.id===id);
 
-            if(!isHwy&&w>=12&&len>20){
+            if(!isHwy&&w>=10&&len>=12){
               const sigGrp=Math.abs(Math.round(Math.sin(ang)))>0.5?0:1;
-              // 始点（prev）が交差点の場合：prevに向かって進む車線（進行方向 = ang + PI）
-              if(intStart&&!intEnd){
-                const off=Math.max(11,intStart.w*0.65);
-                if(len>off+14){
-                  const apKey='s_'+prev.id+'_'+Math.round((ang+Math.PI)*2);
-                  if(!placedApKeys.has(apKey)){
-                    placedApKeys.add(apKey);
-                    if(!isOneway&&w>=14){
-                      const apLen=Math.min(18,len-off-2);
+              if(intStart){
+                const off=Math.min(len*0.42,Math.max(8,intStart.w*0.52));
+                const apKey='s_'+prev.id+'_'+Math.round((ang+Math.PI)*2);
+                if(!placedApKeys.has(apKey)){
+                  placedApKeys.add(apKey);
+                  if(!isOneway&&w>=14&&len>=18){
+                    const apLen=Math.min(16,len-off-1);
+                    if(apLen>=6){
                       const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
                       ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
                       ap.position.set(prev.pt.x+dx*((off+apLen/2)/len),0.10,prev.pt.z+dz*((off+apLen/2)/len));
                       scene.add(ap);
                     }
-                    // 進行方向（prev向き）から見て左側歩道（+cos, -sin）に立ち、アームを車道側（右）へ伸ばして手前を向く
-                    const sx=prev.pt.x+dx*(off/len)+Math.cos(ang)*(w/2+1.2);
-                    const sz=prev.pt.z+dz*(off/len)-Math.sin(ang)*(w/2+1.2);
-                    pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
                   }
+                  const sx=prev.pt.x+dx*(off/len)+Math.cos(ang)*(w/2+1.2);
+                  const sz=prev.pt.z+dz*(off/len)-Math.sin(ang)*(w/2+1.2);
+                  pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
                 }
               }
-              // 終点（pt）が交差点の場合：ptに向かって進む車線（進行方向 = ang）
-              if(intEnd&&!intStart){
-                const off=Math.max(11,intEnd.w*0.65);
-                if(len>off+14){
-                  const apKey='e_'+id+'_'+Math.round(ang*2);
-                  if(!placedApKeys.has(apKey)){
-                    placedApKeys.add(apKey);
-                    if(!isOneway&&w>=14){
-                      const apLen=Math.min(18,len-off-2);
+              if(intEnd){
+                const off=Math.min(len*0.42,Math.max(8,intEnd.w*0.52));
+                const apKey='e_'+id+'_'+Math.round(ang*2);
+                if(!placedApKeys.has(apKey)){
+                  placedApKeys.add(apKey);
+                  if(!isOneway&&w>=14&&len>=18){
+                    const apLen=Math.min(16,len-off-1);
+                    if(apLen>=6){
                       const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
                       ap.rotation.set(-Math.PI/2,0,ang);
                       ap.position.set(pt.x-dx*((off+apLen/2)/len),0.10,pt.z-dz*((off+apLen/2)/len));
                       scene.add(ap);
                     }
-                    // 進行方向（pt向き）から見て左側歩道（-cos, +sin）に立ち、アームを車道側（右）へ伸ばして手前を向く
-                    const sx=pt.x-dx*(off/len)-Math.cos(ang)*(w/2+1.2);
-                    const sz=pt.z-dz*(off/len)+Math.sin(ang)*(w/2+1.2);
-                    pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
                   }
+                  const sx=pt.x-dx*(off/len)-Math.cos(ang)*(w/2+1.2);
+                  const sz=pt.z-dz*(off/len)+Math.sin(ang)*(w/2+1.2);
+                  pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
                 }
               }
             }
