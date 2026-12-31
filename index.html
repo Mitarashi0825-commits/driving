@@ -61,7 +61,6 @@ document.getElementById('c').appendChild(renderer.domElement);
 
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.28,0.5,0.88);composer.addPass(bloom);
-
 const amb=new THREE.AmbientLight(0x9a88a8,1.35);scene.add(amb);
 const hemi=new THREE.HemisphereLight(0x4a385c,0x4a2d16,1.15);scene.add(hemi);
 const dl=new THREE.DirectionalLight(0xffd8b0,1.2);dl.position.set(200,500,200);scene.add(dl);
