@@ -225,9 +225,9 @@ const poleMat=new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:0.65,roug
 const sigBodyMat=new THREE.MeshStandardMaterial({color:0xe2e8f0,roughness:0.4,metalness:0.2});
 const sigHoodMat=new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:0.45,side:THREE.DoubleSide});
 const sigOffMat=new THREE.MeshBasicMaterial({color:0x0f172a});
-const sigBluMat=new THREE.MeshBasicMaterial({map:ledBluTex});
-const sigYelMat=new THREE.MeshBasicMaterial({map:ledYelTex});
-const sigRedMat=new THREE.MeshBasicMaterial({map:ledRedTex});
+const sigBluMat=new THREE.MeshBasicMaterial({map:ledBluTex,toneMapped:false});
+const sigYelMat=new THREE.MeshBasicMaterial({map:ledYelTex,toneMapped:false});
+const sigRedMat=new THREE.MeshBasicMaterial({map:ledRedTex,toneMapped:false});
 const hwyWallMat=new THREE.MeshStandardMaterial({color:0x475569,roughness:0.75});
 const beaconMat=new THREE.MeshBasicMaterial({color:0xff1744});
 
@@ -446,7 +446,7 @@ function buildFallbackShinjuku(){
                 }
                 if(len>26&&propIdx++%2===0){
                   const lx=Math.cos(ang)*(w/2+0.8),lz=-Math.sin(ang)*(w/2+0.8);
-                  addStreetLamp(mx+lx,mz+lz,ang);
+                  addStreetLamp(mx+lx,mz+lz,ang+Math.PI);
                   addRealTree(mx+Math.cos(ang)*(w/2+1.9),mz-Math.sin(ang)*(w/2+1.9));
                 }
               }
@@ -461,24 +461,24 @@ function buildFallbackShinjuku(){
               if(startIsInt&&rawLen>trimStart+18){
                 const apLen=Math.min(20,rawLen-trimStart-3);
                 const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
-                ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
+                ap.rotation.set(-Math.PI/2,0,ang);
                 ap.position.set(prev.pt.x+dx*((trimStart+apLen/2)/rawLen),0.115,prev.pt.z+dz*((trimStart+apLen/2)/rawLen));
                 scene.add(ap);
                 sigCnt++;
-                const sx=prev.pt.x-dx*(trimStart*0.75/rawLen)+Math.cos(ang)*(w/2+1.0);
-                const sz=prev.pt.z-dz*(trimStart*0.75/rawLen)-Math.sin(ang)*(w/2+1.0);
-                addTrafficLight(sx,sz,ang,sigGrp);
+                const sx=prev.pt.x-dx*(trimStart*0.75/rawLen)-Math.cos(ang)*(w/2+1.0);
+                const sz=prev.pt.z-dz*(trimStart*0.75/rawLen)+Math.sin(ang)*(w/2+1.0);
+                addTrafficLight(sx,sz,ang+Math.PI,sigGrp);
               }
               if(endIsInt&&rawLen>trimEnd+18){
                 const apLen=Math.min(20,rawLen-trimEnd-3);
                 const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
-                ap.rotation.set(-Math.PI/2,0,ang);
+                ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
                 ap.position.set(pt.x-dx*((trimEnd+apLen/2)/rawLen),0.115,pt.z-dz*((trimEnd+apLen/2)/rawLen));
                 scene.add(ap);
                 sigCnt++;
-                const sx=pt.x+dx*(trimEnd*0.75/rawLen)-Math.cos(ang)*(w/2+1.0);
-                const sz=pt.z+dz*(trimEnd*0.75/rawLen)+Math.sin(ang)*(w/2+1.0);
-                addTrafficLight(sx,sz,ang+Math.PI,sigGrp);
+                const sx=pt.x+dx*(trimEnd*0.75/rawLen)+Math.cos(ang)*(w/2+1.0);
+                const sz=pt.z+dz*(trimEnd*0.75/rawLen)-Math.sin(ang)*(w/2+1.0);
+                addTrafficLight(sx,sz,ang,sigGrp);
               }
             }
           }
