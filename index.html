@@ -67,11 +67,14 @@ const dl=new THREE.DirectionalLight(0xffd8b0,1.15);dl.position.set(200,500,200);
 const gnd=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:0x141218,roughness:0.92}));
 gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 const lat0=35.6915,lon0=139.6995;
-const plateauUrl=['https:','','plateau.geospatial.jp','main','data','3d-tiles','bldg','13100_tokyo','13104_shinjuku-ku','low_resolution','tileset.json'].join('/');
+const plateauUrl=['https:','','assets.cms.plateau.reearth.io','assets','4f','702958-5d19-4d40-965a-99f3185b818c','13104_shinjuku-ku_pref_2023_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2','tileset.json'].join('/');
 const tilesRenderer=new TilesRenderer(plateauUrl);
 tilesRenderer.setCamera(camera);tilesRenderer.setResolutionFromRenderer(camera,renderer);
 tilesRenderer.errorTarget=12;tilesRenderer.lruCache.maxSize=400;
 scene.add(tilesRenderer.group);
+let tileCnt=0;
+tilesRenderer.addEventListener('load-model',()=>{tileCnt++;st.textContent='PLATEAU読込成功: '+tileCnt+'区画';});
+tilesRenderer.addEventListener('load-error',()=>{st.textContent='PLATEAU通信エラー';});
 (()=>{
   const radLat=lat0*Math.PI/180,radLon=lon0*Math.PI/180,a=6378137.0,f=1/298.257223563,e2=f*(2-f),N=a/Math.sqrt(1-e2*Math.sin(radLat)*Math.sin(radLat)),h0=36.5;
   const cx=(N+h0)*Math.cos(radLat)*Math.cos(radLon),cy=(N+h0)*Math.cos(radLat)*Math.sin(radLon),cz=(N*(1-e2)+h0)*Math.sin(radLat);
