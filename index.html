@@ -649,8 +649,8 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
       const wc=wb.getCenter(new THREE.Vector3());
       const wsz=wb.getSize(new THREE.Vector3());
 
-      const isTail=(wc.z<cd.minZ+0.42 && wc.y>cd.h*0.48 && wc.y<cd.h*0.73 && wb.max.y<cd.h*0.76 && wsz.x>cd.w*0.45 && wsz.y<cd.h*0.24);
-      const isHiMount=(wc.z<cd.minZ+0.45 && wc.y>cd.h*0.80 && wc.y<cd.h*0.95);
+      const isTail=(wc.z<cd.minZ+0.55 && wc.y>cd.h*0.50 && wc.y<cd.h*0.72 && wb.max.y<cd.h*0.74 && wsz.y<cd.h*0.22);
+      const isHiMount=(wc.z>cd.minZ+0.40 && wc.z<cd.minZ+0.95 && wc.y>cd.h*0.86 && wc.y<cd.h*0.97 && Math.abs(wc.x)<cd.w*0.20);
 
       if(isTail || isHiMount){
         o.material=o.material.clone();
@@ -658,20 +658,21 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
         o.material.roughness=0.15;
         o.material.emissive=new THREE.Color(0xff1414);
 
-      const toBody=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
-      const cxOut=(cd.w*0.335).toFixed(3),cxIn=(cd.w*0.220).toFixed(3),cy=(cd.h*0.635).toFixed(3);
-      const rOut=(cd.w*0.036).toFixed(3),rIn=(cd.w*0.026).toFixed(3);
-      const hiY1=(cd.h*0.815).toFixed(3),hiY2=(cd.h*0.848).toFixed(3),hiX=(cd.w*0.075).toFixed(3);
+        const toBody=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
+        const cxOut=(cd.w*0.335).toFixed(3),cxIn=(cd.w*0.220).toFixed(3),cy=(cd.h*0.630).toFixed(3);
+        const rOut=(cd.w*0.036).toFixed(3),rIn=(cd.w*0.026).toFixed(3);
+        const hiY1=(cd.h*0.895).toFixed(3),hiY2=(cd.h*0.945).toFixed(3),hiX=(cd.w*0.065).toFixed(3);
+        const hiZ1=(cd.minZ+0.48).toFixed(3),hiZ2=(cd.minZ+0.82).toFixed(3);
 
-      o.material.onBeforeCompile=s=>{
-        s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
-        s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
-        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform float uTailPow;\nuniform float uHiPow;');
-        s.fragmentShader=s.fragmentShader.replace(
-          '#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=smoothstep(0.018,0.005,min(d1,d2));\nfloat hi=(vLocalBodyPos.y>'+hiY1+' && vLocalBodyPos.y<'+hiY2+' && abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.z<'+(cd.minZ+0.12).toFixed(3)+')?1.0:0.0;\ntotalEmissiveRadiance=vec3(1.0,0.05,0.05)*(ring*uTailPow + hi*uHiPow);'
-        );
-        s.uniforms.uToBody={value:toBody};
+        o.material.onBeforeCompile=s=>{
+          s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
+          s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
+          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform float uTailPow;\nuniform float uHiPow;');
+          s.fragmentShader=s.fragmentShader.replace(
+            '#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+(cd.minZ+0.45).toFixed(3)+')?smoothstep(0.020,0.005,min(d1,d2)):0.0;\nfloat hi=(vLocalBodyPos.y>'+hiY1+' && vLocalBodyPos.y<'+hiY2+' && abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.z>'+hiZ1+' && vLocalBodyPos.z<'+hiZ2+')?1.0:0.0;\ntotalEmissiveRadiance=vec3(1.0,0.05,0.05)*(ring*uTailPow + hi*uHiPow);'
+          );
+          s.uniforms.uToBody={value:toBody};
 
           s.uniforms.uTailPow={value:1.0};
           s.uniforms.uHiPow={value:0.0};
