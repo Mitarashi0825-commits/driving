@@ -353,35 +353,47 @@ function buildFallbackShinjuku(){
 (async()=>{
   const lat0=35.6915,lon0=139.6995;
   const toXZ=(la,lo)=>({x:(lo-lon0)*111320*Math.cos(lat0*Math.PI/180),z:-(la-lat0)*110540});
-  const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A15%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%22%5D(35.6855%2C139.6910%2C35.6975%2C139.7080)%3Bway%5B%22building%22%5D(35.6860%2C139.6915%2C35.6970%2C139.7075)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
+  // 取得範囲を新宿広域（代々木・歌舞伎町・初台・新宿御苑周辺まで約2.2km四方）に拡大し「何もない空間」を解消
+  const q=decodeURIComponent('%5Bout%3Ajson%5D%5Btimeout%3A20%5D%3B(way%5B%22highway%22~%22motorway%7Ctrunk%7Cprimary%7Csecondary%7Ctertiary%22%5D(35.6815%2C139.6860%2C35.7015%2C139.7130)%3Bway%5B%22building%22%5D(35.6820%2C139.6865%2C35.7010%2C139.7125)%3B)%3Bout%20body%3B%3E%3Bout%20skel%20qt%3B');
   const ep1=['https:','','overpass-api.de','api','interpreter'].join('/');
   const ep2=['https:','','overpass.kumi.systems','api','interpreter'].join('/');
-  const fetchMap=async(url)=>{const ctrl=new AbortController();const id=setTimeout(()=>ctrl.abort(),15000);const r=await fetch(url,{method:'POST',body:q,signal:ctrl.signal});clearTimeout(id);if(!r.ok)throw new Error();return r.json();};
+  const fetchMap=async(url)=>{const ctrl=new AbortController();const id=setTimeout(()=>ctrl.abort(),18000);const r=await fetch(url,{method:'POST',body:q,signal:ctrl.signal});clearTimeout(id);if(!r.ok)throw new Error();return r.json();};
   let data=null;try{data=await Promise.any([fetchMap(ep1),fetchMap(ep2)]);}catch(e){}
   if(!data||!data.elements||data.elements.length<10){buildFallbackShinjuku();mapReady=true;checkReady();return;}
 
-  const nodes=new Map(),nodeMaxW=new Map(),nodeWays=new Map();
+  const nodes=new Map(),nodeMaxW=new Map(),nodeDirs=new Map();
   data.elements.forEach(e=>{
     if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));
     else if(e.type==='way'&&e.tags&&e.tags.highway&&e.nodes){
       const hw=e.tags.highway,isOneway=(e.tags.oneway==='yes');
       const w=(hw==='motorway'||hw==='motorway_link')?13:isOneway?10.5:(hw==='trunk'||hw==='primary')?20:hw==='secondary'?14:9.0;
-      e.nodes.forEach(id=>{
+      for(let i=0;i<e.nodes.length;i++){
+        const id=e.nodes[i];
         if(hw!=='motorway'&&hw!=='motorway_link'){
           nodeMaxW.set(id,Math.max(nodeMaxW.get(id)||0,w));
-          if(!nodeWays.has(id))nodeWays.set(id,new Set());
-          nodeWays.get(id).add(e.id);
+          if(!nodeDirs.has(id))nodeDirs.set(id,[]);
+          const p0=nodes.get(id);
+          if(p0){
+            if(i>0){const pPrev=nodes.get(e.nodes[i-1]);if(pPrev)nodeDirs.get(id).push(Math.atan2(pPrev.x-p0.x,pPrev.z-p0.z));}
+            if(i<e.nodes.length-1){const pNext=nodes.get(e.nodes[i+1]);if(pNext)nodeDirs.get(id).push(Math.atan2(pNext.x-p0.x,pNext.z-p0.z));}
+          }
         }
-      });
+      }
     }
   });
 
-  // 2本以上の道路が交わるノードをすべて「交差点」として検出し、半径24m以内を1つに統合
+  // 「異なる方向（角度差35度以上）へ3方向以上に分岐する点」だけを本物の交差点として認定（直線つなぎ目や行き止まりは除外）
   const rawInts=[];
-  nodeWays.forEach((waySet,id)=>{
+  nodeDirs.forEach((dirs,id)=>{
     const w=nodeMaxW.get(id)||0;
-    if(waySet.size>=2&&w>=10){const pt=nodes.get(id);if(pt)rawInts.push({id,x:pt.x,z:pt.z,w});}
+    if(dirs.length<3||w<10)return;
+    const uniqueDirs=[];
+    dirs.forEach(a=>{
+      if(!uniqueDirs.some(b=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))<0.6))uniqueDirs.push(a);
+    });
+    if(uniqueDirs.length>=3){const pt=nodes.get(id);if(pt)rawInts.push({id,x:pt.x,z:pt.z,w});}
   });
+
   const clusters=[];
   rawInts.forEach(p=>{
     const found=clusters.find(c=>Math.hypot(c.x-p.x,c.z-p.z)<24);
@@ -389,19 +401,19 @@ function buildFallbackShinjuku(){
     else clusters.push({x:p.x,z:p.z,w:p.w,pts:[p]});
   });
 
-  // 交差点の中央に「道路より少し高い無地アスファルト＋右折破線パネル」を敷き、下の道路白線の重なりを完全に覆い隠す
+  // 交差点の中央に「八角形（円形に近い多角形）の無地アスファルト＋右折誘導線パネル」を敷き、どの角度の道路とも隙間なく接続
   clusters.forEach(c=>{
-    const sz=Math.max(18,c.w*1.15);
-    const cMesh=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),crossCenterMat);
+    const rad=Math.max(11,c.w*0.72);
+    const cMesh=new THREE.Mesh(new THREE.CircleGeometry(rad,16),crossCenterMat);
     cMesh.rotation.x=-Math.PI/2;cMesh.position.set(c.x,0.088,c.z);scene.add(cMesh);
   });
 
-  // 道路の折れ目をつなぐアスファルトジョイント
+  // すべての道路ノードを滑らかな無地アスファルト円でつなぎ、カーブや接続部の隙間をゼロにする
   const jointMat=new THREE.MeshStandardMaterial({color:0x1f1d24,roughness:0.38,metalness:0.22,emissive:0x2b1706,emissiveIntensity:0.25});
   nodeMaxW.forEach((w,id)=>{
     const pt=nodes.get(id);if(!pt)return;
-    const disc=new THREE.Mesh(new THREE.CircleGeometry(w*0.5,20),jointMat);
-    disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.052,pt.z);scene.add(disc);
+    const disc=new THREE.Mesh(new THREE.CircleGeometry(w*0.51,20),jointMat);
+    disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.055,pt.z);scene.add(disc);
   });
   let roadCnt=0,bldgCnt=0,propIdx=0,sigCnt=0,segIdx=0;
   const mainSegs=[],allGroundSegs=[],pendingProps=[];
@@ -419,73 +431,68 @@ function buildFallbackShinjuku(){
       let prev=null;
       pts.forEach(({id,pt})=>{
         if(prev){
-          const dx=pt.x-prev.pt.x,dz=pt.z-prev.pt.z,rawLen=Math.hypot(dx,dz);
-          if(rawLen>=0.5){
+          const dx=pt.x-prev.pt.x,dz=pt.z-prev.pt.z,len=Math.hypot(dx,dz);
+          if(len>=0.5){
             if(!isHwy)allGroundSegs.push({ax:prev.pt.x,az:prev.pt.z,bx:pt.x,bz:pt.z,halfW:w/2+2.6});
-            const cStart=clusters.find(c=>Math.hypot(c.x-prev.pt.x,c.z-prev.pt.z)<Math.max(12,c.w*0.65));
-            const cEnd=clusters.find(c=>Math.hypot(c.x-pt.x,c.z-pt.z)<Math.max(12,c.w*0.65));
-            const trimStart=cStart?Math.max(9,cStart.w*0.55):0;
-            const trimEnd=cEnd?Math.max(9,cEnd.w*0.55):0;
-            const len=rawLen-trimStart-trimEnd;
-            const ang=Math.atan2(dx,dz);
+            const ang=Math.atan2(dx,dz),mx=(prev.pt.x+pt.x)/2,mz=(prev.pt.z+pt.z)/2;
+            segIdx++;
+            const y=isHwy?baseY:baseY+(segIdx%20)*0.0004;
+            const baseTex=isOneway?onewayRoadTex:(isMain||isSec)?mainRoadTex:roadTex;
+            const tex=baseTex.clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/18));
+            const roadMat=new THREE.MeshStandardMaterial({map:tex,roughness:0.35,metalness:0.25,emissive:(isMain||isSec)?0x2b1706:0x160d04,emissiveIntensity:(isMain||isSec)?0.35:0.18,polygonOffset:true,polygonOffsetFactor:isMain?-1:0});
+            // 切り詰めをなくし、ノードの中心まで道路を100%伸ばして交差点と隙間なく完全接続させる
+            const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.8),roadMat);seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
 
-            if(len>=0.8){
-              segIdx++;
-              const y=isHwy?baseY:baseY+(segIdx%20)*0.0004;
-              const sx0=prev.pt.x+dx*(trimStart/rawLen),sz0=prev.pt.z+dz*(trimStart/rawLen);
-              const ex0=pt.x-dx*(trimEnd/rawLen),ez0=pt.z-dz*(trimEnd/rawLen);
-              const mx=(sx0+ex0)/2,mz=(sz0+ez0)/2;
-              const baseTex=isOneway?onewayRoadTex:(isMain||isSec)?mainRoadTex:roadTex;
-              const tex=baseTex.clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/18));
-              const roadMat=new THREE.MeshStandardMaterial({map:tex,roughness:0.35,metalness:0.25,emissive:(isMain||isSec)?0x2b1706:0x160d04,emissiveIntensity:(isMain||isSec)?0.35:0.18,polygonOffset:true,polygonOffsetFactor:isMain?-1:0});
-              const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.4),roadMat);seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
-
-              if((isMain||isSec)&&len>14){
-                if(isMain&&len>20)mainSegs.push({x:mx,z:mz,ang:ang,len:len});
-                if(!isOneway){
-                  const swLen=Math.max(2,len-6);
-                  const nx=Math.cos(ang)*(w/2+1.4),nz=-Math.sin(ang)*(w/2+1.4);
-                  const swL=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,swLen),walkMat);swL.rotation.y=ang;swL.position.set(mx+nx,0.06,mz+nz);
-                  const swR=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,swLen),walkMat);swR.rotation.y=ang;swR.position.set(mx-nx,0.06,mz-nz);
-                  scene.add(swL,swR);
-                }
-                if(len>26&&propIdx++%2===0){
-                  const lx=Math.cos(ang)*(w/2+0.9),lz=-Math.sin(ang)*(w/2+0.9);
-                  pendingProps.push({type:'lamp',x:mx+lx,z:mz+lz,ang:ang+Math.PI});
-                  pendingProps.push({type:'tree',x:mx+Math.cos(ang)*(w/2+2.0),z:mz-Math.sin(ang)*(w/2+2.0),ang:0});
-                }
+            if((isMain||isSec)&&len>14){
+              if(isMain&&len>20)mainSegs.push({x:mx,z:mz,ang:ang,len:len});
+              if(!isOneway){
+                const swLen=Math.max(2,len-8);
+                const nx=Math.cos(ang)*(w/2+1.4),nz=-Math.sin(ang)*(w/2+1.4);
+                const swL=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,swLen),walkMat);swL.rotation.y=ang;swL.position.set(mx+nx,0.06,mz+nz);
+                const swR=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,swLen),walkMat);swR.rotation.y=ang;swR.position.set(mx-nx,0.06,mz-nz);
+                scene.add(swL,swR);
               }
-              if(isHwy){
-                const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyWallMat);side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
-                if(propIdx++%3===0){const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyWallMat);pier.position.set(mx,y/2,mz);scene.add(pier);}
+              if(len>26&&propIdx++%2===0){
+                const lx=Math.cos(ang)*(w/2+0.9),lz=-Math.sin(ang)*(w/2+0.9);
+                pendingProps.push({type:'lamp',x:mx+lx,z:mz+lz,ang:ang+Math.PI});
+                pendingProps.push({type:'tree',x:mx+Math.cos(ang)*(w/2+2.0),z:mz-Math.sin(ang)*(w/2+2.0),ang:0});
               }
             }
+            if(isHwy){
+              const side=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,1.1,len+0.6),hwyWallMat);side.rotation.y=ang;side.position.set(mx,y-0.3,mz);scene.add(side);
+              if(propIdx++%3===0){const pier=new THREE.Mesh(new THREE.BoxGeometry(2.2,y,2.2),hwyWallMat);pier.position.set(mx,y/2,mz);scene.add(pier);}
+            }
 
-            // 統合された交差点の手前に「横断歩道・停止線（対面道路は赤色舗装付き）」と「信号機」を配置
-            if(!isHwy&&(isMain||isSec)&&rawLen>22){
+            // 本物の交差点（cStart / cEnd）の手前にだけ横断歩道・停止線・赤色舗装・信号機を配置
+            const cStart=clusters.find(c=>Math.hypot(c.x-prev.pt.x,c.z-prev.pt.z)<Math.max(12,c.w*0.65));
+            const cEnd=clusters.find(c=>Math.hypot(c.x-pt.x,c.z-pt.z)<Math.max(12,c.w*0.65));
+            const offStart=cStart?Math.max(10,cStart.w*0.58):0;
+            const offEnd=cEnd?Math.max(10,cEnd.w*0.58):0;
+
+            if(!isHwy&&(isMain||isSec)&&len>24){
               const sigGrp=Math.abs(Math.round(Math.sin(ang)))>0.5?0:1;
-              if(cStart&&!cEnd&&rawLen>trimStart+14){
+              if(cStart&&!cEnd&&len>offStart+14){
                 if(!isOneway){
-                  const apLen=Math.min(18,rawLen-trimStart-3);
+                  const apLen=Math.min(18,len-offStart-3);
                   const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
                   ap.rotation.set(-Math.PI/2,0,ang);
-                  ap.position.set(prev.pt.x+dx*((trimStart+apLen/2)/rawLen),0.092,prev.pt.z+dz*((trimStart+apLen/2)/rawLen));
+                  ap.position.set(prev.pt.x+dx*((offStart+apLen/2)/len),0.092,prev.pt.z+dz*((offStart+apLen/2)/len));
                   scene.add(ap);
                 }
-                const sx=prev.pt.x+dx*(trimStart/rawLen)+Math.cos(ang)*(w/2+1.2);
-                const sz=prev.pt.z+dz*(trimStart/rawLen)-Math.sin(ang)*(w/2+1.2);
+                const sx=prev.pt.x+dx*(offStart/len)+Math.cos(ang)*(w/2+1.2);
+                const sz=prev.pt.z+dz*(offStart/len)-Math.sin(ang)*(w/2+1.2);
                 pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
               }
-              if(cEnd&&!cStart&&rawLen>trimEnd+14){
+              if(cEnd&&!cStart&&len>offEnd+14){
                 if(!isOneway){
-                  const apLen=Math.min(18,rawLen-trimEnd-3);
+                  const apLen=Math.min(18,len-offEnd-3);
                   const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
                   ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
-                  ap.position.set(pt.x-dx*((trimEnd+apLen/2)/rawLen),0.092,pt.z-dz*((trimEnd+apLen/2)/rawLen));
+                  ap.position.set(pt.x-dx*((offEnd+apLen/2)/len),0.092,pt.z-dz*((offEnd+apLen/2)/len));
                   scene.add(ap);
                 }
-                const sx=pt.x-dx*(trimEnd/rawLen)-Math.cos(ang)*(w/2+1.2);
-                const sz=pt.z-dz*(trimEnd/rawLen)+Math.sin(ang)*(w/2+1.2);
+                const sx=pt.x-dx*(offEnd/len)-Math.cos(ang)*(w/2+1.2);
+                const sz=pt.z-dz*(offEnd/len)+Math.sin(ang)*(w/2+1.2);
                 pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
               }
             }
@@ -496,7 +503,6 @@ function buildFallbackShinjuku(){
     }
   });
 
-  // 全道路確定後、どの車道上（分岐点の真ん中含む）にもかからない安全な場所だけに街灯・木・信号機を設置
   pendingProps.forEach(p=>{
     const onRoad=allGroundSegs.some(g=>distToSeg(p.x,p.z,g.ax,g.az,g.bx,g.bz)<g.halfW-1.8);
     if(onRoad)return;
@@ -548,9 +554,10 @@ function buildFallbackShinjuku(){
     if(ht>75){const bc=new THREE.Mesh(new THREE.SphereGeometry(0.9,8,8),beaconMat);bc.position.set(cx,ht+1.2,cz);scene.add(bc);beacons.push(bc);}
   });
 
-  for(let i=0;i<70;i++){
-    const a=(i/70)*Math.PI*2,dist=1050+Math.sin(i*7)*250;
-    const h=60+Math.abs(Math.cos(i*3))*130,w=35+Math.abs(Math.sin(i*5))*35;
+  // 広域マップの外周にも遠景ビル群を二重リングで配置し、どこまでも都会が続くようにする
+  for(let i=0;i<140;i++){
+    const a=(i/140)*Math.PI*2,dist=(i%2===0?1450:1750)+Math.sin(i*7)*180;
+    const h=65+Math.abs(Math.cos(i*3))*140,w=38+Math.abs(Math.sin(i*5))*38;
     const bg=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),i%2===0?mGlass:mOffice);bg.position.set(Math.cos(a)*dist,h/2,Math.sin(a)*dist);scene.add(bg);
   }
   let best=null,maxL=-1;
@@ -560,7 +567,7 @@ function buildFallbackShinjuku(){
     if(!hitB&&s.len>maxL){maxL=s.len;best={x:lx,z:lz,ang:s.ang};}
   }
   if(best){car.position.set(best.x,0.08,best.z);hd=best.ang;car.rotation.y=hd;}
-  ms.textContent='新宿実測 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
+  ms.textContent='新宿広域実測 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
   mapReady=true;checkReady();
 })();
 const spL=new THREE.SpotLight(0xfff7ed,140,140,0.62,0.5,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,28);
