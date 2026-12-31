@@ -628,7 +628,33 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
     spSub.scale.set(0.22,0.18,1);
     headFlareGrp.add(spMain,spSub);
   });
-  bLt.position.set(0,cd.h*0.64,cd.minZ-0.55);
+  bLt.intensity=0;
+
+  // 丸目4灯リング発光メッシュ（元の赤レンズのディテールを透かしながらリングだけがくっきり光る）
+  tGrp.clear();tGrp.visible=true;
+  const ringTex=mkTex(128,128,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const cx=w/2,cy=h/2;
+    const grd=g.createRadialGradient(cx,cy,w*0.18,cx,cy,w*0.48);
+    grd.addColorStop(0,'rgba(255,20,20,0)');
+    grd.addColorStop(0.32,'rgba(255,30,30,0.95)');
+    grd.addColorStop(0.46,'rgba(255,120,120,1.0)');
+    grd.addColorStop(0.60,'rgba(255,20,20,0.95)');
+    grd.addColorStop(0.85,'rgba(220,0,0,0.25)');
+    grd.addColorStop(1,'rgba(180,0,0,0)');
+    g.fillStyle=grd;g.fillRect(0,0,w,h);
+  });
+  const ringMat=new THREE.MeshBasicMaterial({
+    map:ringTex,transparent:true,blending:THREE.AdditiveBlending,
+    depthWrite:false,toneMapped:false,opacity:0.85
+  });
+  window._ringMat=ringMat;
+  const ty=cd.h*0.642, tz=cd.minZ+0.055;
+  [{x:cd.w*0.338,s:cd.w*0.118},{x:cd.w*0.232,s:cd.w*0.092},{x:-cd.w*0.338,s:cd.w*0.118},{x:-cd.w*0.232,s:cd.w*0.092}].forEach(a=>{
+    const pl=new THREE.Mesh(new THREE.PlaneGeometry(a.s,a.s),ringMat);
+    pl.position.set(a.x,ty,tz);pl.rotation.y=Math.PI;
+    tGrp.add(pl);
+  });
 
   const wNodes=[],sNodes=[];
   const headMats=[];
@@ -642,28 +668,13 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
       const wc=wb.getCenter(new THREE.Vector3());
       const wsz=wb.getSize(new THREE.Vector3());
 
-      // テールランプ：消灯時も純正レッドを維持＋外周リングのみ強く発光
+      // テールランプ本体は消灯時も純正レッドを維持し、面全体の発光（emissive）はオフにする
       if(wc.z<cd.minZ+0.42 && wc.y>cd.h*0.48 && wc.y<cd.h*0.73 && wb.max.y<cd.h*0.76 && wsz.x>cd.w*0.45 && wsz.y<cd.h*0.24){
         o.material=o.material.clone();
         if(o.material.color)o.material.color.setHex(0xb91c1c);
         o.material.roughness=0.15;
-        o.material.emissive=new THREE.Color(0xff1414);
-        const cxOut=(cd.w*0.334).toFixed(3),cxIn=(cd.w*0.232).toFixed(3),cy=(cd.h*0.642).toFixed(3);
-        const rOut=(cd.w*0.048).toFixed(3),rIn=(cd.w*0.037).toFixed(3),maxTailY=(cd.h*0.74).toFixed(3);
-        o.material.onBeforeCompile=s=>{
-          s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;');
-          s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
-          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCarPos;\nuniform float uCarHd;');
-          s.fragmentShader=s.fragmentShader.replace(
-            '#include <emissivemap_fragment>',
-            '#include <emissivemap_fragment>\nvec3 rel=vWPos-uCarPos;\nfloat cs=cos(-uCarHd),sn=sin(-uCarHd);\nfloat lx=rel.x*cs-rel.z*sn;\nfloat d1=abs(length(vec2(abs(lx)-'+cxOut+',rel.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(lx)-'+cxIn+',rel.y-'+cy+'))-'+rIn+');\nfloat ring=rel.y>'+maxTailY+'?0.0:smoothstep(0.020,0.006,min(d1,d2));\ntotalEmissiveRadiance=vec3(1.0,0.06,0.06)*ring;'
-          );
-          s.uniforms.uCarPos={value:car.position};
-          s.uniforms.uCarHd={value:0};
-          o.userData.uTail=s.uniforms;
-        };
-        window._tailObjs=(window._tailObjs||[]);window._tailObjs.push(o);
-        tailMats.push(o.material);
+        o.material.emissive=new THREE.Color(0x000000);
+        o.material.emissiveIntensity=0;
       }
 
       if(wc.z>cd.maxZ-0.75&&wc.y>cd.h*0.36&&wc.y<cd.h*0.62&&wsz.x>cd.w*0.48&&wsz.y<cd.h*0.26){
@@ -770,11 +781,9 @@ const clk=new THREE.Clock();
   const targetPitch=inp.g&&v>0?-0.014:inp.b&&v>0.5?0.026:0;
   body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,targetPitch,6*dt);
   
-  bLt.distance=3.0;bLt.intensity=inp.b?3.5:lightOn?0.6:0;
   carLight.intensity=lightOn?0.6:0.0;
-  tailMats.forEach(mt=>mt.emissiveIntensity=inp.b?4.5:lightOn?1.4:0.0);
+  if(window._ringMat)window._ringMat.opacity=inp.b?1.0:lightOn?0.55:0.0;
   if(window._headMats)window._headMats.forEach(mt=>mt.emissiveIntensity=lightOn?5.8:0.0);
-  if(window._tailObjs)window._tailObjs.forEach(o=>{if(o.userData.uTail)o.userData.uTail.uCarHd.value=hd;});
   const lookAng=hd+(window._camYaw||0),lookPit=window._camPit||0;
   if(vm===0){
     const dist=5.5+(kmh/185)*0.25-(inp.b&&v>1?0.2:0);
