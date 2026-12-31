@@ -636,7 +636,7 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
         tailMats.push(o.material);
       }
     }
-    }
+    const n=o.name.toLowerCase();
     if(/steer|cockpit_wheel|handwheel/.test(n))sNodes.push(o);
     else if(/wheel|tire|tyre|rim|brake|disc|caliper/.test(n)){
       const wb=new THREE.Box3().setFromObject(o);
