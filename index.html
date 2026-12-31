@@ -215,6 +215,8 @@ const glowTex=mkTex(128,128,(g,w,h)=>{
 const lampSpriteMat=new THREE.SpriteMaterial({map:glowTex,color:0xff9e2c,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
 const mGlass=new THREE.MeshStandardMaterial({map:tPhotoGlass,emissiveMap:tPhotoGlass,emissive:0xdbeafe,emissiveIntensity:0.7,roughness:0.22,metalness:0.6});
 const mOffice=new THREE.MeshStandardMaterial({map:tPhotoOffice,emissiveMap:tPhotoOffice,emissive:0xfde68a,emissiveIntensity:0.65,roughness:0.45});
+const tDayGlass=mkTex(256,256,(g,w,h)=>{g.fillStyle='#1e293b';g.fillRect(0,0,w,h);g.fillStyle='#334155';for(let y=0;y<h;y+=14){g.fillRect(0,y,w,2);for(let x=0;x<w;x+=10){g.fillRect(x,y,2,14);g.fillStyle='#475569';g.fillRect(x+2,y+3,7,9);g.fillStyle='#334155';}}},0.022,0.022);
+const tDayOffice=mkTex(256,256,(g,w,h)=>{g.fillStyle='#64748b';g.fillRect(0,0,w,h);g.fillStyle='#475569';for(let y=0;y<h;y+=22){g.fillRect(0,y,w,4);for(let x=4;x<w;x+=18){g.fillStyle='#1e293b';g.fillRect(x,y+7,12,11);}}},0.028,0.028);
 const roofEquipMat=new THREE.MeshStandardMaterial({color:0x334155,roughness:0.7,metalness:0.4});
 const walkMat=new THREE.MeshStandardMaterial({color:0x2a2730,roughness:0.88});
 const trunkMat=new THREE.MeshStandardMaterial({map:barkTex,roughness:0.95});
