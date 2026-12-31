@@ -403,21 +403,22 @@ const addToChunk=(x,z,obj)=>{
     else clusters.push({x:p.x,z:p.z,w:p.w,pts:[p]});
   });
 
-  // 交差点の中央に「大型の無地アスファルト＋右折誘導破線パネル」を敷き、交差点らしさを明確化
+  // 交差点の中央に「道路幅の1.55倍の大型無地アスファルト＋右折誘導破線パネル」を敷き、交差する白線のズレを完全に覆い隠す
   clusters.forEach(c=>{
-    const sz=Math.max(22,c.w*1.25);
-    const cMesh=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),crossCenterMat);
-    cMesh.rotation.x=-Math.PI/2;cMesh.position.set(c.x,0.092,c.z);scene.add(cMesh);
+    const rad=Math.max(15,c.w*0.95);
+    const cMesh=new THREE.Mesh(new THREE.CircleGeometry(rad,24),crossCenterMat);
+    cMesh.rotation.x=-Math.PI/2;cMesh.position.set(c.x,0.095,c.z);scene.add(cMesh);
   });
 
   const jointMat=new THREE.MeshStandardMaterial({color:0x1f1d24,roughness:0.38,metalness:0.22,emissive:0x2b1706,emissiveIntensity:0.25});
   nodeMaxW.forEach((w,id)=>{
     const pt=nodes.get(id);if(!pt)return;
-    const disc=new THREE.Mesh(new THREE.CircleGeometry(w*0.51,20),jointMat);
-    disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.055,pt.z);scene.add(disc);
+    const disc=new THREE.Mesh(new THREE.CircleGeometry(w*0.52,20),jointMat);
+    disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.056,pt.z);scene.add(disc);
   });
+
   let roadCnt=0,bldgCnt=0,propIdx=0,sigCnt=0,segIdx=0;
-  const mainSegs=[],allGroundSegs=[],pendingProps=[],pendingPiers=[];
+  const mainSegs=[],allGroundSegs=[],pendingProps=[],pendingPiers=[],placedSigKeys=new Set();
 
   data.elements.forEach(e=>{
     if(e.type!=='way'||!e.nodes||e.nodes.length<2)return;
@@ -434,7 +435,7 @@ const addToChunk=(x,z,obj)=>{
         if(prev){
           const dx=pt.x-prev.pt.x,dz=pt.z-prev.pt.z,len=Math.hypot(dx,dz);
           if(len>=0.5){
-            if(!isHwy)allGroundSegs.push({ax:prev.pt.x,az:prev.pt.z,bx:pt.x,bz:pt.z,halfW:w/2+2.8});
+            if(!isHwy)allGroundSegs.push({ax:prev.pt.x,az:prev.pt.z,bx:pt.x,bz:pt.z,halfW:w/2+2.6});
             const ang=Math.atan2(dx,dz),mx=(prev.pt.x+pt.x)/2,mz=(prev.pt.z+pt.z)/2;
             segIdx++;
             const y=isHwy?baseY:baseY+(segIdx%20)*0.0004;
@@ -463,37 +464,39 @@ const addToChunk=(x,z,obj)=>{
               if(propIdx++%3===0)pendingPiers.push({x:mx,y:y,z:mz});
             }
 
-            // 交差点（cStart / cEnd）の手前に横断歩道・停止線・赤色カラー舗装・信号機を配置
-            const cStart=clusters.find(c=>Math.hypot(c.x-prev.pt.x,c.z-prev.pt.z)<Math.max(13,c.w*0.7));
-            const cEnd=clusters.find(c=>Math.hypot(c.x-pt.x,c.z-pt.z)<Math.max(13,c.w*0.7));
-            const offStart=cStart?Math.max(11,cStart.w*0.62):0;
-            const offEnd=cEnd?Math.max(11,cEnd.w*0.62):0;
+            // 交差点の「両端（cStart・cEndとも）」に対応し、横断歩道・停止線・赤色舗装・信号機を全交差点に確実に設置
+            const cStart=clusters.find(c=>Math.hypot(c.x-prev.pt.x,c.z-prev.pt.z)<Math.max(14,c.w*0.75));
+            const cEnd=clusters.find(c=>Math.hypot(c.x-pt.x,c.z-pt.z)<Math.max(14,c.w*0.75));
+            const offStart=cStart?Math.max(13,cStart.w*0.85):0;
+            const offEnd=cEnd?Math.max(13,cEnd.w*0.85):0;
 
-            if(!isHwy&&(isMain||isSec)&&len>18){
+            if(!isHwy&&w>=10&&len>14){
               const sigGrp=Math.abs(Math.round(Math.sin(ang)))>0.5?0:1;
-              if(cStart&&!cEnd&&len>offStart+10){
-                if(!isOneway){
+              if(cStart&&len>offStart+6){
+                if(!isOneway&&w>=14&&len>offStart+12){
                   const apLen=Math.min(18,len-offStart-2);
                   const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
                   ap.rotation.set(-Math.PI/2,0,ang);
-                  ap.position.set(prev.pt.x+dx*((offStart+apLen/2)/len),0.098,prev.pt.z+dz*((offStart+apLen/2)/len));
+                  ap.position.set(prev.pt.x+dx*((offStart+apLen/2)/len),0.10,prev.pt.z+dz*((offStart+apLen/2)/len));
                   scene.add(ap);
                 }
                 const sx=prev.pt.x+dx*(offStart/len)+Math.cos(ang)*(w/2+1.2);
                 const sz=prev.pt.z+dz*(offStart/len)-Math.sin(ang)*(w/2+1.2);
-                pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
+                const sk=Math.round(sx/12)+','+Math.round(sz/12);
+                if(!placedSigKeys.has(sk)){placedSigKeys.add(sk);pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});}
               }
-              if(cEnd&&!cStart&&len>offEnd+10){
-                if(!isOneway){
+              if(cEnd&&len>offEnd+6){
+                if(!isOneway&&w>=14&&len>offEnd+12){
                   const apLen=Math.min(18,len-offEnd-2);
                   const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
                   ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
-                  ap.position.set(pt.x-dx*((offEnd+apLen/2)/len),0.098,pt.z-dz*((offEnd+apLen/2)/len));
+                  ap.position.set(pt.x-dx*((offEnd+apLen/2)/len),0.10,pt.z-dz*((offEnd+apLen/2)/len));
                   scene.add(ap);
                 }
                 const sx=pt.x-dx*(offEnd/len)-Math.cos(ang)*(w/2+1.2);
                 const sz=pt.z-dz*(offEnd/len)+Math.sin(ang)*(w/2+1.2);
-                pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
+                const sk=Math.round(sx/12)+','+Math.round(sz/12);
+                if(!placedSigKeys.has(sk)){placedSigKeys.add(sk);pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});}
               }
             }
           }
