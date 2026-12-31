@@ -58,11 +58,11 @@ renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(deviceP
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
 document.getElementById('c').appendChild(renderer.domElement);
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.2,0.45,0.96);composer.addPass(bloom);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.18,0.45,0.96);composer.addPass(bloom);
 const amb=new THREE.AmbientLight(0x9a88a8,1.3);scene.add(amb);
 const hemi=new THREE.HemisphereLight(0x4a385c,0x4a2d16,1.1);scene.add(hemi);
 const dl=new THREE.DirectionalLight(0xffd8b0,1.15);dl.position.set(200,500,200);scene.add(dl);
-const gnd=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:0x141218,roughness:0.9}));
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(12000,12000),new THREE.MeshStandardMaterial({color:0x121016,roughness:0.9}));
 gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 const car=new THREE.Group(),body=new THREE.Group();car.add(body);scene.add(car);
 const carLight=new THREE.PointLight(0xdbeafe,3.2,8);carLight.position.set(0,2.6,-1.2);body.add(carLight);
@@ -73,44 +73,47 @@ function mkTex(w,h,fn,rx=1,ry=1){
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
+// 幹線道路（片側2車線・明確なオレンジ2重中央線＋外側白実線＋車線破線）
 const mainRoadTex=mkTex(512,512,(g,w,h)=>{
-  g.fillStyle='#1e1b20';g.fillRect(0,0,w,h);
-  for(let i=0;i<7000;i++){g.fillStyle=Math.random()>0.5?'rgba(255,200,140,0.03)':'rgba(0,0,0,0.14)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
-  g.fillStyle='#cbd5e1';g.fillRect(8,0,5,h);g.fillRect(w-13,0,5,h);
-  g.fillStyle='#f59e0b';g.fillRect(w/2-3,0,6,h);
-  g.fillStyle='#e2e8f0';for(let y=18;y<h;y+=88){g.fillRect(128,y,5,42);g.fillRect(379,y,5,42);}
+  g.fillStyle='#1d1b20';g.fillRect(0,0,w,h);
+  for(let i=0;i<6000;i++){g.fillStyle=Math.random()>0.5?'rgba(255,210,160,0.03)':'rgba(0,0,0,0.14)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
+  // 道路両端のくっきりした白実線
+  g.fillStyle='#f8fafc';g.fillRect(8,0,8,h);g.fillRect(w-16,0,8,h);
+  // 対向車線と明確に区別する太いオレンジ2重センターライン
+  g.fillStyle='#ff9800';g.fillRect(w/2-11,0,7,h);g.fillRect(w/2+4,0,7,h);
+  // 片側2車線を分ける白い破線（左右それぞれの真ん中）
+  g.fillStyle='#f1f5f9';
+  for(let y=16;y<h;y+=64){g.fillRect(w*0.25-3,y,6,34);g.fillRect(w*0.75-3,y,6,34);}
 });
+// 2車線道路（片側1車線・太いオレンジ中央実線＋外側白実線）
 const roadTex=mkTex(256,256,(g,w,h)=>{
-  g.fillStyle='#1c191e';g.fillRect(0,0,w,h);
-  for(let i=0;i<1800;i++){g.fillStyle='rgba(255,200,140,0.025)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
-  g.fillStyle='#cbd5e1';g.fillRect(6,0,4,h);g.fillRect(w-10,0,4,h);g.fillStyle='#f59e0b';g.fillRect(w/2-2,18,4,86);
+  g.fillStyle='#1b191e';g.fillRect(0,0,w,h);
+  for(let i=0;i<1500;i++){g.fillStyle='rgba(255,210,160,0.025)';g.fillRect(Math.random()*w,Math.random()*h,2,2);}
+  g.fillStyle='#f8fafc';g.fillRect(6,0,6,h);g.fillRect(w-12,0,6,h);
+  g.fillStyle='#ff9800';g.fillRect(w/2-4,0,8,h);
 });
 const turnZoneTex=mkTex(512,512,(g,w,h)=>{
   g.clearRect(0,0,w,h);
-  // 4枚目画像風の白い導流帯（三角ゼブラ）＋左折レーン＋矢印＋太い停止線
-  g.strokeStyle='#e2e8f0';g.lineWidth=6;
-  g.beginPath();g.moveTo(14,h);g.lineTo(14,h*0.35);g.lineTo(105,h*0.62);g.lineTo(105,h);g.closePath();g.stroke();
+  // 左側の導流帯（三角ゼブラ）＋左折レーン＋矢印＋左側車線専用の太い白停止線
+  g.strokeStyle='#f8fafc';g.lineWidth=6;
+  g.beginPath();g.moveTo(14,h);g.lineTo(14,h*0.35);g.lineTo(95,h*0.62);g.lineTo(95,h);g.closePath();g.stroke();
   g.save();g.clip();
-  for(let y=h*0.3;y<h+60;y+=24){g.beginPath();g.moveTo(0,y);g.lineTo(120,y-45);g.stroke();}
+  for(let y=h*0.3;y<h+60;y+=24){g.beginPath();g.moveTo(0,y);g.lineTo(110,y-42);g.stroke();}
   g.restore();
-  // 左折レーン区切り実線・破線
-  g.fillStyle='#e2e8f0';g.fillRect(105,0,5,h*0.62);
-  for(let y=20;y<h*0.6;y+=56)g.fillRect(180,y,5,28);
-  // 左折矢印（↰）と直進矢印（↑）
+  g.fillStyle='#f8fafc';g.fillRect(95,0,5,h*0.62);
   const drawLeftArr=(cx,cy)=>{
-    g.save();g.translate(cx,cy);g.fillStyle='#e2e8f0';
-    g.fillRect(-4,-10,8,48);g.fillRect(-26,-10,30,8);
-    g.beginPath();g.moveTo(-42,-6);g.lineTo(-22,-20);g.lineTo(-22,8);g.fill();g.restore();
+    g.save();g.translate(cx,cy);g.fillStyle='#f8fafc';
+    g.fillRect(-4,-10,8,44);g.fillRect(-24,-10,28,8);
+    g.beginPath();g.moveTo(-38,-6);g.lineTo(-20,-18);g.lineTo(-20,6);g.fill();g.restore();
   };
   const drawStrArr=(cx,cy)=>{
-    g.save();g.translate(cx,cy);g.fillStyle='#e2e8f0';
-    g.fillRect(-4,-20,8,54);
-    g.beginPath();g.moveTo(0,-38);g.lineTo(-15,-18);g.lineTo(15,-18);g.fill();g.restore();
+    g.save();g.translate(cx,cy);g.fillStyle='#f8fafc';
+    g.fillRect(-4,-18,8,48);
+    g.beginPath();g.moveTo(0,-34);g.lineTo(-14,-16);g.lineTo(14,-16);g.fill();g.restore();
   };
-  drawLeftArr(62,150);drawLeftArr(62,280);
-  drawStrArr(145,150);drawStrArr(145,320);
-  // 交差点手前の太い停止線（左側通行なので左半分）
-  g.fillStyle='#f8fafc';g.fillRect(10,16,w/2-14,14);
+  drawLeftArr(56,160);drawStrArr(165,160);
+  // 左側車線（進行方向側）の太い白停止線
+  g.fillStyle='#ffffff';g.fillRect(12,16,w/2-24,14);
 });
 const barkTex=mkTex(256,256,(g,w,h)=>{
   g.fillStyle='#4a4440';g.fillRect(0,0,w,h);
@@ -204,7 +207,6 @@ function addRealTree(x,z){
   scene.add(grp);
 }
 function addTrafficLight(x,z,ang,isGreen){
-  // 3枚目画像風の日本式薄型LED信号機（白系薄型ボディ＋斜め吊りワイヤー＋3灯フード＋LEDドット発光）
   const grp=new THREE.Group();grp.position.set(x,0,z);grp.rotation.y=ang;
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,6.4,10),poleMat);pole.position.y=3.2;
   const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.075,3.8,8),poleMat);arm.rotation.z=Math.PI/2;arm.position.set(-1.85,5.1,0);
@@ -301,8 +303,8 @@ function buildFallbackShinjuku(){
       e.nodes.forEach(id=>{nodeUsage.set(id,(nodeUsage.get(id)||0)+1);if(hw!=='motorway'&&hw!=='motorway_link')nodeMaxW.set(id,Math.max(nodeMaxW.get(id)||0,w));});
     }
   });
-  const jointMat=new THREE.MeshStandardMaterial({color:0x1e1b20,roughness:0.4,metalness:0.25,emissive:0x2b1706,emissiveIntensity:0.3,polygonOffset:true,polygonOffsetFactor:2});
-  nodeMaxW.forEach((w,id)=>{const pt=nodes.get(id);if(!pt)return;const disc=new THREE.Mesh(new THREE.CircleGeometry(w*0.54,16),jointMat);disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.025,pt.z);scene.add(disc);});
+  const jointMat=new THREE.MeshStandardMaterial({color:0x1d1b20,roughness:0.4,metalness:0.25,emissive:0x2b1706,emissiveIntensity:0.3,polygonOffset:true,polygonOffsetFactor:2});
+  nodeMaxW.forEach((w,id)=>{const pt=nodes.get(id);if(!pt)return;const disc=new THREE.Mesh(new THREE.CircleGeometry(w*0.52,16),jointMat);disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.025,pt.z);scene.add(disc);});
   let roadCnt=0,bldgCnt=0,propIdx=0,sigCnt=0,segIdx=0;
   const mainSegs=[],placedSignals=new Set();
   data.elements.forEach(e=>{
@@ -320,21 +322,17 @@ function buildFallbackShinjuku(){
           if(len>=0.5){
             segIdx++;
             const y=isHwy?baseY:baseY+(segIdx%20)*0.0004,ang=Math.atan2(dx,dz),mx=(prev.pt.x+pt.x)/2,mz=(prev.pt.z+pt.z)/2;
-            const tex=((isMain||isSec)?mainRoadTex:roadTex).clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/22));
+            const tex=((isMain||isSec)?mainRoadTex:roadTex).clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/18));
             const roadMat=new THREE.MeshStandardMaterial({map:tex,roughness:0.35,metalness:0.25,emissive:(isMain||isSec)?0x2b1706:0x160d04,emissiveIntensity:(isMain||isSec)?0.35:0.18,polygonOffset:true,polygonOffsetFactor:isMain?-1:0});
-            const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+1.6),roadMat);seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
-            if((isMain||isSec)&&len>16){
+            const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+1.2),roadMat);seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
+            if((isMain||isSec)&&len>14){
               if(isMain)mainSegs.push({x:mx,z:mz,ang:ang,len:len});
-              const trimLen=Math.max(2,len-16);
-              const nx=Math.cos(ang)*(w/2+1.6),nz=-Math.sin(ang)*(w/2+1.6);
-              const swL=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.14,trimLen),walkMat);swL.rotation.y=ang;swL.position.set(mx+nx,0.07,mz+nz);
-              const swR=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.14,trimLen),walkMat);swR.rotation.y=ang;swR.position.set(mx-nx,0.07,mz-nz);
+              // 車線にはみ出さないよう歩道は道路外側にのみ配置し、中央の不要な箱ブロックは削除
+              const trimLen=Math.max(2,len-14);
+              const nx=Math.cos(ang)*(w/2+1.5),nz=-Math.sin(ang)*(w/2+1.5);
+              const swL=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,trimLen),walkMat);swL.rotation.y=ang;swL.position.set(mx+nx,0.06,mz+nz);
+              const swR=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,trimLen),walkMat);swR.rotation.y=ang;swR.position.set(mx-nx,0.06,mz-nz);
               scene.add(swL,swR);
-              const gx=Math.cos(ang)*(w/2+0.45),gz=-Math.sin(ang)*(w/2+0.45);
-              const grL=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.58,trimLen*0.85),guardMat);grL.rotation.y=ang;grL.position.set(mx+gx,0.36,mz+gz);
-              const grR=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.58,trimLen*0.85),guardMat);grR.rotation.y=ang;grR.position.set(mx-gx,0.36,mz-gz);
-              scene.add(grL,grR);
-              if(isMain&&len>24){const med=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.28,trimLen*0.8),medMat);med.rotation.y=ang;med.position.set(mx,0.15,mz);scene.add(med);}
               const isIntersection=(nodeUsage.get(prev.id)||0)>=2;
               if(isIntersection&&len>18&&!placedSignals.has(prev.id)){
                 placedSignals.add(prev.id);sigCnt++;
@@ -422,11 +420,11 @@ tb.onclick=()=>{
   timeMode=(timeMode+1)%3;
   if(timeMode===0){
     scene.background.setHex(0x0b0812);scene.fog.color.setHex(0x140d1a);amb.intensity=1.3;dl.color.setHex(0xffd8b0);dl.intensity=1.15;
-    mGlass.emissiveIntensity=0.7;mOffice.emissiveIntensity=0.65;bloom.strength=0.2;carLight.intensity=3.2;
+    mGlass.emissiveIntensity=0.7;mOffice.emissiveIntensity=0.65;bloom.strength=0.18;carLight.intensity=3.2;
     lampSprites.forEach(s=>s.visible=true);lightOn=true;syncLight();tb.textContent='🌃 TIME: 夜景';
   }else if(timeMode===1){
     scene.background.setHex(0x2b1738);scene.fog.color.setHex(0x3d1e48);amb.intensity=1.8;dl.color.setHex(0xfb923c);dl.intensity=2.1;
-    mGlass.emissiveIntensity=0.45;mOffice.emissiveIntensity=0.45;bloom.strength=0.15;carLight.intensity=2.0;
+    mGlass.emissiveIntensity=0.45;mOffice.emissiveIntensity=0.45;bloom.strength=0.14;carLight.intensity=2.0;
     lampSprites.forEach(s=>s.visible=true);lightOn=true;syncLight();tb.textContent='🌆 TIME: 夕方';
   }else{
     scene.background.setHex(0x7dd3fc);scene.fog.color.setHex(0xbae6fd);amb.intensity=2.4;dl.color.setHex(0xffffff);dl.intensity=2.6;
