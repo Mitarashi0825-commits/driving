@@ -650,17 +650,17 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
       const wsz=wb.getSize(new THREE.Vector3());
 
       const isTail=(wc.z<cd.minZ+0.42 && wc.y>cd.h*0.48 && wc.y<cd.h*0.73 && wb.max.y<cd.h*0.76 && wsz.x>cd.w*0.45 && wsz.y<cd.h*0.24);
-      const isHiMount=(wc.z<cd.minZ+0.35 && wc.y>cd.h*0.80 && wc.y<cd.h*0.92 && Math.abs(wc.x)<cd.w*0.14 && wsz.x<cd.w*0.28);
+      const isHiMount=(wc.z<cd.minZ+0.45 && wc.y>cd.h*0.80 && wc.y<cd.h*0.95);
 
       if(isTail || isHiMount){
         o.material=o.material.clone();
-        if(o.material.color)o.material.color.setHex(0xb91c1c);
+        if(isTail && o.material.color)o.material.color.setHex(0xb91c1c);
         o.material.roughness=0.15;
         o.material.emissive=new THREE.Color(0xff1414);
 
-        const cxOut=(cd.w*0.338).toFixed(3),cxIn=(cd.w*0.221).toFixed(3),cy=(cd.h*0.625).toFixed(3);
-        const rOut=(cd.w*0.045).toFixed(3),rIn=(cd.w*0.034).toFixed(3);
-        const hiY=(cd.h*0.82).toFixed(3),hiX=(cd.w*0.09).toFixed(3);
+        const cxOut=(cd.w*0.335).toFixed(3),cxIn=(cd.w*0.220).toFixed(3),cy=(cd.h*0.635).toFixed(3);
+        const rOut=(cd.w*0.036).toFixed(3),rIn=(cd.w*0.026).toFixed(3);
+        const hiY1=(cd.h*0.845).toFixed(3),hiY2=(cd.h*0.885).toFixed(3),hiX=(cd.w*0.085).toFixed(3);
 
         o.material.onBeforeCompile=s=>{
           s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uInvBody;');
@@ -668,7 +668,7 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
           s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform float uTailPow;\nuniform float uHiPow;');
           s.fragmentShader=s.fragmentShader.replace(
             '#include <emissivemap_fragment>',
-            '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=smoothstep(0.014,0.004,min(d1,d2));\nfloat hi=(vLocalBodyPos.y>'+hiY+' && abs(vLocalBodyPos.x)<'+hiX+')?1.0:0.0;\ntotalEmissiveRadiance*=(ring*uTailPow + hi*uHiPow);'
+            '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=smoothstep(0.018,0.005,min(d1,d2));\nfloat hi=(vLocalBodyPos.y>'+hiY1+' && vLocalBodyPos.y<'+hiY2+' && abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.z<'+(cd.minZ+0.25).toFixed(3)+')?1.0:0.0;\ntotalEmissiveRadiance=vec3(1.0,0.05,0.05)*(ring*uTailPow + hi*uHiPow);'
           );
           s.uniforms.uInvBody={value:invBodyMat};
           s.uniforms.uTailPow={value:1.0};
