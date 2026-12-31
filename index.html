@@ -598,15 +598,18 @@ tb.onclick=()=>{
 
 setTimeout(()=>{if(!carReady){carReady=true;checkReady();}},6000);
 const mgr=new THREE.LoadingManager();mgr.setURLModifier(u=>u.replace('./textures/','./').replace('textures/',''));
-let cd={w:1.8,h:1.36,maxZ:2.3,minZ:-2.3};
+let cd={w:1.8,h:1.36,maxZ:2.3,minZ:-2.3},tailMats=[];
 new GLTFLoader(mgr).load('./scene.gltf',g=>{
   const m=g.scene,box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
   const sc=4.6/Math.max(sz.x,sz.y,sz.z);m.scale.setScalar(sc);m.position.set(-ct.x*sc,-box.min.y*sc,-ct.z*sc);body.add(m);
   m.updateMatrixWorld(true);const fb=new THREE.Box3().setFromObject(m);
-  cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};mkTail(cd.w,cd.h,cd.minZ);
+  cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};tGrp.visible=false;
   const wNodes=[],sNodes=[];
   m.traverse(o=>{
-    if(o.isMesh&&o.material&&o.material.roughness!==undefined)o.material.roughness=Math.min(o.material.roughness,0.28);
+    if(o.isMesh&&o.material){
+      const mats=Array.isArray(o.material)?o.material:[o.material];
+      mats.forEach(mt=>{if(mt.roughness!==undefined)mt.roughness=Math.min(mt.roughness,0.28);const c=mt.color;if(/tail|brake|rear_light|stop/i.test(o.name+' '+mt.name)||(c&&c.r>0.45&&c.g<0.2&&c.b<0.2)){mt.emissive=new THREE.Color(0xff1111);mt.emissiveIntensity=0.4;tailMats.push(mt);}});
+    }
     const n=o.name.toLowerCase();
     if(/steer|cockpit_wheel|handwheel/.test(n))sNodes.push(o);
     else if(/wheel|tire|tyre|rim|brake|disc|caliper/.test(n)){
@@ -661,9 +664,10 @@ const clk=new THREE.Clock();
 
   const kmh=Math.abs(v*3.6);
   if(inp.g){
-    const turbo=kmh<30?0.68:kmh<95?1.0:kmh<145?0.78:0.55;
-    const drag=0.0016*v*Math.abs(v);
-    v+=((6.4*turbo)-drag)*dt;
+    const turbo=kmh<35?0.76:kmh<115?1.08:kmh<155?0.85:0.62;
+    const drag=0.0017*v*Math.abs(v);
+    v+=((8.6*turbo)-drag)*dt;
+  }
   }else if(inp.b){
     if(v>0.4)v=Math.max(0,v-19.5*dt);
     else v=Math.max(-7.5,v-5.5*dt);
@@ -702,7 +706,7 @@ const clk=new THREE.Clock();
   const targetPitch=inp.g&&v>0?-0.014:inp.b&&v>0.5?0.026:0;
   body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,targetPitch,6*dt);
   tMat.color.setHex(inp.b?0xff3333:lightOn?0xaa0000:0x330000);tgMat.opacity=inp.b?0.85:lightOn?0.2:0;bLt.intensity=inp.b?24:lightOn?2.8:0;
-
+  tailMats.forEach(mt=>mt.emissiveIntensity=inp.b?3.2:lightOn?0.55:0.0);
   if(vm===0){
     const camDist=-5.5-(kmh/185)*0.25+(inp.b&&v>1?0.2:0);
     camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.15,camDist).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.28);
