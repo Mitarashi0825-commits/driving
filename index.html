@@ -659,26 +659,54 @@ const clk=new THREE.Clock();
     composer.render();return;
   }
 
-  v=THREE.MathUtils.clamp(inp.g?v+17*dt:inp.b?v-28*dt:v*0.985,-12,62);
-  stA=THREE.MathUtils.lerp(stA,(inp.l?0.52:0)+(inp.r?-0.52:0),10*dt);
-  fronts.forEach(p=>p.rotation.y=stA);wheels.forEach(w=>w.rotation.x+=(v*dt)/0.32);
-  if(steerWheel)steerWheel.rotation.z=-stA*2.2;
-  if(Math.abs(v)>0.3)hd+=(stA*2.6)*dt*(v>=0?1:-1);
+  const kmh=Math.abs(v*3.6);
+  if(inp.g){
+    const turbo=kmh<35?0.62:kmh<110?1.05:0.82;
+    const drag=0.0022*v*Math.abs(v);
+    v+=((11.8*turbo)-drag)*dt;
+  }else if(inp.b){
+    if(v>0.4)v=Math.max(0,v-23.5*dt);
+    else v=Math.max(-8.0,v-6.5*dt);
+  }else{
+    const rollRes=(0.65+0.0022*v*v)*Math.sign(v);
+    v=Math.abs(v)<0.08?0:v-rollRes*dt;
+  }
+  v=THREE.MathUtils.clamp(v,-8.0,51.5);
+
+  const spdRatio=THREE.MathUtils.clamp(kmh/160,0,1);
+  const maxSteer=THREE.MathUtils.lerp(0.46,0.11,Math.pow(spdRatio,0.85));
+  const steerInput=(inp.l?1:0)-(inp.r?1:0);
+  const steerSpd=steerInput!==0?4.8:6.5;
+  stA=THREE.MathUtils.lerp(stA,steerInput*maxSteer,steerSpd*dt);
+
+  fronts.forEach(p=>p.rotation.y=stA);wheels.forEach(w=>w.rotation.x+=(v*dt)/0.33);
+  if(steerWheel)steerWheel.rotation.z=-stA*2.6;
+
+  const wheelBase=2.665;
+  const gripLoss=THREE.MathUtils.clamp((kmh*Math.abs(stA)-18)/45,0,0.48);
+  const effectiveSteer=stA*(1.0-gripLoss);
+  const yawRate=(v/wheelBase)*Math.tan(effectiveSteer);
+  hd+=yawRate*dt;
+
   const nx=car.position.x+Math.sin(hd)*v*dt,nz=car.position.z+Math.cos(hd)*v*dt;
   let hit=false;
   for(let i=0;i<bldgPolys.length;i++){
     const b=bldgPolys[i];
     if(nx>b.minX-0.6&&nx<b.maxX+0.6&&nz>b.minZ-0.6&&nz<b.maxZ+0.6&&pointInPoly(nx,nz,b.poly)){hit=true;break;}
   }
-  if(hit){v*=-0.25;}else{car.position.x=nx;car.position.z=nz;}
+  if(hit){v*=-0.2;}else{car.position.x=nx;car.position.z=nz;}
   car.rotation.y=hd;
-  body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-stA*(v/62)*0.06,8*dt);
-  body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,inp.g?-0.018:inp.b?0.025:0,8*dt);
+
+  const latG=THREE.MathUtils.clamp(v*yawRate/18,-1,1);
+  body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-latG*0.045,7*dt);
+  const targetPitch=inp.g&&v>0?-0.015:inp.b&&v>0.5?0.028:0;
+  body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,targetPitch,7*dt);
   tMat.color.setHex(inp.b?0xff3333:lightOn?0xaa0000:0x330000);tgMat.opacity=inp.b?0.85:lightOn?0.2:0;bLt.intensity=inp.b?24:lightOn?2.8:0;
 
   if(vm===0){
-    camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.2,-5.8).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.22);
-    camera.lookAt(car.position.x+Math.sin(hd)*6,car.position.y+1.0,car.position.z+Math.cos(hd)*6);
+    const camDist=-5.6-(kmh/185)*0.9+(inp.b&&v>1?0.35:0);
+    camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.15,camDist).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.16);
+    camera.lookAt(car.position.x+Math.sin(hd)*7,car.position.y+1.0,car.position.z+Math.cos(hd)*7);
   }else if(vm===1){
     const p=car.position.clone().add(new THREE.Vector3(0,cd.h*0.74,cd.maxZ*0.52).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*28,p.y-0.5,p.z+Math.cos(hd)*28);
