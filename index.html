@@ -486,11 +486,9 @@ const addToChunk=(x,z,obj)=>{
                       scene.add(ap);
                     }
                   }
-                  const sx=prev.pt.x+dx*(off/len)-Math.cos(ang)*(w/2+2.4);
-                  const sz=prev.pt.z+dz*(off/len)+Math.sin(ang)*(w/2+2.4);
-                  if(!clusters.some(c=>Math.hypot(c.x-sx,c.z-sz)<c.w*0.85)){
-                    pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
-                  }
+const sx=prev.pt.x+dx*(off/len)-Math.cos(ang)*(w/2+2.4);
+const sz=prev.pt.z+dz*(off/len)+Math.sin(ang)*(w/2+2.4);
+pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
                 }
               }
               if(intEnd){
@@ -509,9 +507,7 @@ const addToChunk=(x,z,obj)=>{
                   }
                   const sx=pt.x-dx*(off/len)+Math.cos(ang)*(w/2+2.4);
                   const sz=pt.z-dz*(off/len)-Math.sin(ang)*(w/2+2.4);
-                  if(!clusters.some(c=>Math.hypot(c.x-sx,c.z-sz)<c.w*0.85)){
-                    pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
-                  }
+pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
                 }
               }
             }
