@@ -376,26 +376,27 @@ function buildFallbackShinjuku(){
     }
   });
 
-  // 1. 密集した交差点ノードを半径32m以内で1つの大型交差点に統合（道の真ん中に信号・右折レーンが出るのを防止）
+  // 2本以上の道路が交わるノードをすべて「交差点」として検出し、半径24m以内を1つに統合
   const rawInts=[];
   nodeWays.forEach((waySet,id)=>{
     const w=nodeMaxW.get(id)||0;
-    if(waySet.size>=2&&w>=14){const pt=nodes.get(id);if(pt)rawInts.push({id,x:pt.x,z:pt.z,w});}
+    if(waySet.size>=2&&w>=10){const pt=nodes.get(id);if(pt)rawInts.push({id,x:pt.x,z:pt.z,w});}
   });
   const clusters=[];
   rawInts.forEach(p=>{
-    const found=clusters.find(c=>Math.hypot(c.x-p.x,c.z-p.z)<32);
+    const found=clusters.find(c=>Math.hypot(c.x-p.x,c.z-p.z)<24);
     if(found){found.pts.push(p);found.x=found.pts.reduce((s,v)=>s+v.x,0)/found.pts.length;found.z=found.pts.reduce((s,v)=>s+v.z,0)/found.pts.length;found.w=Math.max(found.w,p.w);}
     else clusters.push({x:p.x,z:p.z,w:p.w,pts:[p]});
   });
 
+  // 交差点の中央に「道路より少し高い無地アスファルト＋右折破線パネル」を敷き、下の道路白線の重なりを完全に覆い隠す
   clusters.forEach(c=>{
-    const sz=Math.max(24,c.w*1.25);
+    const sz=Math.max(18,c.w*1.15);
     const cMesh=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),crossCenterMat);
-    cMesh.rotation.x=-Math.PI/2;cMesh.position.set(c.x,0.08,c.z);scene.add(cMesh);
+    cMesh.rotation.x=-Math.PI/2;cMesh.position.set(c.x,0.088,c.z);scene.add(cMesh);
   });
 
-  // 2. すべての道路ノードを滑らかな無地アスファルト円でつなぎ、折れ目の段差・隙間を解消
+  // 道路の折れ目をつなぐアスファルトジョイント
   const jointMat=new THREE.MeshStandardMaterial({color:0x1f1d24,roughness:0.38,metalness:0.22,emissive:0x2b1706,emissiveIntensity:0.25});
   nodeMaxW.forEach((w,id)=>{
     const pt=nodes.get(id);if(!pt)return;
@@ -403,7 +404,7 @@ function buildFallbackShinjuku(){
     disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.052,pt.z);scene.add(disc);
   });
   let roadCnt=0,bldgCnt=0,propIdx=0,sigCnt=0,segIdx=0;
-  const mainSegs=[],allGroundSegs=[];
+  const mainSegs=[],allGroundSegs=[],pendingProps=[];
 
   data.elements.forEach(e=>{
     if(e.type!=='way'||!e.nodes||e.nodes.length<2)return;
@@ -420,11 +421,11 @@ function buildFallbackShinjuku(){
         if(prev){
           const dx=pt.x-prev.pt.x,dz=pt.z-prev.pt.z,rawLen=Math.hypot(dx,dz);
           if(rawLen>=0.5){
-            if(!isHwy)allGroundSegs.push({ax:prev.pt.x,az:prev.pt.z,bx:pt.x,bz:pt.z,halfW:w/2+3.4});
-            const cStart=clusters.find(c=>Math.hypot(c.x-prev.pt.x,c.z-prev.pt.z)<c.w*0.7);
-            const cEnd=clusters.find(c=>Math.hypot(c.x-pt.x,c.z-pt.z)<c.w*0.7);
-            const trimStart=cStart?Math.max(12,cStart.w*0.62):0;
-            const trimEnd=cEnd?Math.max(12,cEnd.w*0.62):0;
+            if(!isHwy)allGroundSegs.push({ax:prev.pt.x,az:prev.pt.z,bx:pt.x,bz:pt.z,halfW:w/2+2.6});
+            const cStart=clusters.find(c=>Math.hypot(c.x-prev.pt.x,c.z-prev.pt.z)<Math.max(12,c.w*0.65));
+            const cEnd=clusters.find(c=>Math.hypot(c.x-pt.x,c.z-pt.z)<Math.max(12,c.w*0.65));
+            const trimStart=cStart?Math.max(9,cStart.w*0.55):0;
+            const trimEnd=cEnd?Math.max(9,cEnd.w*0.55):0;
             const len=rawLen-trimStart-trimEnd;
             const ang=Math.atan2(dx,dz);
 
@@ -437,7 +438,7 @@ function buildFallbackShinjuku(){
               const baseTex=isOneway?onewayRoadTex:(isMain||isSec)?mainRoadTex:roadTex;
               const tex=baseTex.clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/18));
               const roadMat=new THREE.MeshStandardMaterial({map:tex,roughness:0.35,metalness:0.25,emissive:(isMain||isSec)?0x2b1706:0x160d04,emissiveIntensity:(isMain||isSec)?0.35:0.18,polygonOffset:true,polygonOffsetFactor:isMain?-1:0});
-              const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.6),roadMat);seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
+              const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.4),roadMat);seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
 
               if((isMain||isSec)&&len>14){
                 if(isMain&&len>20)mainSegs.push({x:mx,z:mz,ang:ang,len:len});
@@ -448,10 +449,10 @@ function buildFallbackShinjuku(){
                   const swR=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,swLen),walkMat);swR.rotation.y=ang;swR.position.set(mx-nx,0.06,mz-nz);
                   scene.add(swL,swR);
                 }
-                if(len>28&&propIdx++%2===0){
-                  const lx=Math.cos(ang)*(w/2+0.8),lz=-Math.sin(ang)*(w/2+0.8);
-                  addStreetLamp(mx+lx,mz+lz,ang+Math.PI);
-                  addRealTree(mx+Math.cos(ang)*(w/2+1.9),mz-Math.sin(ang)*(w/2+1.9));
+                if(len>26&&propIdx++%2===0){
+                  const lx=Math.cos(ang)*(w/2+0.9),lz=-Math.sin(ang)*(w/2+0.9);
+                  pendingProps.push({type:'lamp',x:mx+lx,z:mz+lz,ang:ang+Math.PI});
+                  pendingProps.push({type:'tree',x:mx+Math.cos(ang)*(w/2+2.0),z:mz-Math.sin(ang)*(w/2+2.0),ang:0});
                 }
               }
               if(isHwy){
@@ -460,32 +461,32 @@ function buildFallbackShinjuku(){
               }
             }
 
-            // 統合された大型交差点の手前（幅14m以上の対面通行道路のみ）に赤色舗装・右折レーン・信号機を配置
-            if(!isHwy&&!isOneway&&w>=14&&rawLen>32){
+            // 統合された交差点の手前に「横断歩道・停止線（対面道路は赤色舗装付き）」と「信号機」を配置
+            if(!isHwy&&(isMain||isSec)&&rawLen>22){
               const sigGrp=Math.abs(Math.round(Math.sin(ang)))>0.5?0:1;
-              if(cStart&&!cEnd&&rawLen>trimStart+18){
-                const apLen=Math.min(18,rawLen-trimStart-4);
-                const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
-                ap.rotation.set(-Math.PI/2,0,ang);
-                ap.position.set(prev.pt.x+dx*((trimStart+apLen/2)/rawLen),0.085,prev.pt.z+dz*((trimStart+apLen/2)/rawLen));
-                scene.add(ap);
-                const sx=prev.pt.x+dx*(trimStart/rawLen)+Math.cos(ang)*(w/2+1.4);
-                const sz=prev.pt.z+dz*(trimStart/rawLen)-Math.sin(ang)*(w/2+1.4);
-                if(!allGroundSegs.some(g=>distToSeg(sx,sz,g.ax,g.az,g.bx,g.bz)<g.halfW-2.0)){
-                  sigCnt++;addTrafficLight(sx,sz,ang+Math.PI,sigGrp);
+              if(cStart&&!cEnd&&rawLen>trimStart+14){
+                if(!isOneway){
+                  const apLen=Math.min(18,rawLen-trimStart-3);
+                  const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
+                  ap.rotation.set(-Math.PI/2,0,ang);
+                  ap.position.set(prev.pt.x+dx*((trimStart+apLen/2)/rawLen),0.092,prev.pt.z+dz*((trimStart+apLen/2)/rawLen));
+                  scene.add(ap);
                 }
+                const sx=prev.pt.x+dx*(trimStart/rawLen)+Math.cos(ang)*(w/2+1.2);
+                const sz=prev.pt.z+dz*(trimStart/rawLen)-Math.sin(ang)*(w/2+1.2);
+                pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
               }
-              if(cEnd&&!cStart&&rawLen>trimEnd+18){
-                const apLen=Math.min(18,rawLen-trimEnd-4);
-                const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
-                ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
-                ap.position.set(pt.x-dx*((trimEnd+apLen/2)/rawLen),0.085,pt.z-dz*((trimEnd+apLen/2)/rawLen));
-                scene.add(ap);
-                const sx=pt.x-dx*(trimEnd/rawLen)-Math.cos(ang)*(w/2+1.4);
-                const sz=pt.z-dz*(trimEnd/rawLen)+Math.sin(ang)*(w/2+1.4);
-                if(!allGroundSegs.some(g=>distToSeg(sx,sz,g.ax,g.az,g.bx,g.bz)<g.halfW-2.0)){
-                  sigCnt++;addTrafficLight(sx,sz,ang,sigGrp);
+              if(cEnd&&!cStart&&rawLen>trimEnd+14){
+                if(!isOneway){
+                  const apLen=Math.min(18,rawLen-trimEnd-3);
+                  const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
+                  ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
+                  ap.position.set(pt.x-dx*((trimEnd+apLen/2)/rawLen),0.092,pt.z-dz*((trimEnd+apLen/2)/rawLen));
+                  scene.add(ap);
                 }
+                const sx=pt.x-dx*(trimEnd/rawLen)-Math.cos(ang)*(w/2+1.2);
+                const sz=pt.z-dz*(trimEnd/rawLen)+Math.sin(ang)*(w/2+1.2);
+                pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
               }
             }
           }
@@ -493,6 +494,15 @@ function buildFallbackShinjuku(){
         prev={id,pt};
       });
     }
+  });
+
+  // 全道路確定後、どの車道上（分岐点の真ん中含む）にもかからない安全な場所だけに街灯・木・信号機を設置
+  pendingProps.forEach(p=>{
+    const onRoad=allGroundSegs.some(g=>distToSeg(p.x,p.z,g.ax,g.az,g.bx,g.bz)<g.halfW-1.8);
+    if(onRoad)return;
+    if(p.type==='lamp')addStreetLamp(p.x,p.z,p.ang);
+    else if(p.type==='tree')addRealTree(p.x,p.z);
+    else if(p.type==='sig'){sigCnt++;addTrafficLight(p.x,p.z,p.ang,p.grp);}
   });
 
   data.elements.forEach(e=>{
