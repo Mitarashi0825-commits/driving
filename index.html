@@ -360,13 +360,13 @@ function buildFallbackShinjuku(){
   let data=null;try{data=await Promise.any([fetchMap(ep1),fetchMap(ep2)]);}catch(e){}
   if(!data||!data.elements||data.elements.length<10){buildFallbackShinjuku();mapReady=true;checkReady();return;}
 
-  const nodes=new Map(),nodeUsage=new Map(),nodeMaxW=new Map(),nodeWays=new Map();
+  const nodes=new Map(),nodeMaxW=new Map(),nodeWays=new Map();
   data.elements.forEach(e=>{
     if(e.type==='node')nodes.set(e.id,toXZ(e.lat,e.lon));
     else if(e.type==='way'&&e.tags&&e.tags.highway&&e.nodes){
-      const hw=e.tags.highway,w=(hw==='trunk'||hw==='primary')?22:hw==='secondary'?15:(hw==='motorway'||hw==='motorway_link')?13:9.5;
+      const hw=e.tags.highway,isOneway=(e.tags.oneway==='yes');
+      const w=(hw==='motorway'||hw==='motorway_link')?13:isOneway?10.5:(hw==='trunk'||hw==='primary')?20:hw==='secondary'?14:9.0;
       e.nodes.forEach(id=>{
-        nodeUsage.set(id,(nodeUsage.get(id)||0)+1);
         if(hw!=='motorway'&&hw!=='motorway_link'){
           nodeMaxW.set(id,Math.max(nodeMaxW.get(id)||0,w));
           if(!nodeWays.has(id))nodeWays.set(id,new Set());
@@ -376,29 +376,32 @@ function buildFallbackShinjuku(){
     }
   });
 
-  // 2本以上の異なる道路が交わるノードを「交差点」と認定し、3枚目画像のような交差点中央パネルを配置
-  const intersections=new Set();
+  // 1. 密集した交差点ノードを半径32m以内で1つの大型交差点に統合（道の真ん中に信号・右折レーンが出るのを防止）
+  const rawInts=[];
   nodeWays.forEach((waySet,id)=>{
     const w=nodeMaxW.get(id)||0;
-    if(waySet.size>=2&&w>=14){
-      intersections.add(id);
-      const pt=nodes.get(id);
-      if(pt){
-        const cMesh=new THREE.Mesh(new THREE.PlaneGeometry(w*1.05,w*1.05),crossCenterMat);
-        cMesh.rotation.x=-Math.PI/2;cMesh.position.set(pt.x,0.11,pt.z);scene.add(cMesh);
-      }
-    }
+    if(waySet.size>=2&&w>=14){const pt=nodes.get(id);if(pt)rawInts.push({id,x:pt.x,z:pt.z,w});}
+  });
+  const clusters=[];
+  rawInts.forEach(p=>{
+    const found=clusters.find(c=>Math.hypot(c.x-p.x,c.z-p.z)<32);
+    if(found){found.pts.push(p);found.x=found.pts.reduce((s,v)=>s+v.x,0)/found.pts.length;found.z=found.pts.reduce((s,v)=>s+v.z,0)/found.pts.length;found.w=Math.max(found.w,p.w);}
+    else clusters.push({x:p.x,z:p.z,w:p.w,pts:[p]});
   });
 
-  // 交差点以外の折れ点（カーブ）をつなぐ無地アスファルトジョイント
-  const jointMat=new THREE.MeshStandardMaterial({color:0x1f1d24,roughness:0.4,metalness:0.25,emissive:0x2b1706,emissiveIntensity:0.25,polygonOffset:true,polygonOffsetFactor:2});
+  clusters.forEach(c=>{
+    const sz=Math.max(24,c.w*1.25);
+    const cMesh=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),crossCenterMat);
+    cMesh.rotation.x=-Math.PI/2;cMesh.position.set(c.x,0.08,c.z);scene.add(cMesh);
+  });
+
+  // 2. すべての道路ノードを滑らかな無地アスファルト円でつなぎ、折れ目の段差・隙間を解消
+  const jointMat=new THREE.MeshStandardMaterial({color:0x1f1d24,roughness:0.38,metalness:0.22,emissive:0x2b1706,emissiveIntensity:0.25});
   nodeMaxW.forEach((w,id)=>{
-    if(intersections.has(id))return;
     const pt=nodes.get(id);if(!pt)return;
-    const disc=new THREE.Mesh(new THREE.CircleGeometry(w*0.49,16),jointMat);
-    disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.025,pt.z);scene.add(disc);
+    const disc=new THREE.Mesh(new THREE.CircleGeometry(w*0.5,20),jointMat);
+    disc.rotation.x=-Math.PI/2;disc.position.set(pt.x,0.052,pt.z);scene.add(disc);
   });
-
   let roadCnt=0,bldgCnt=0,propIdx=0,sigCnt=0,segIdx=0;
   const mainSegs=[],allGroundSegs=[];
 
@@ -410,33 +413,34 @@ function buildFallbackShinjuku(){
       roadCnt++;
       const hw=e.tags.highway,isHwy=(hw==='motorway'||hw==='motorway_link'),isMain=(hw==='trunk'||hw==='primary'),isSec=(hw==='secondary');
       const isOneway=(e.tags.oneway==='yes');
-      const w=isHwy?13:isOneway?11:isMain?20:isSec?14:9.0;
-      const baseY=isHwy?7.8:isMain?0.06:isSec?0.045:0.03;
+      const w=isHwy?13:isOneway?10.5:isMain?20:isSec?14:9.0;
+      const baseY=isHwy?7.8:isMain?0.06:isSec?0.048:0.035;
       let prev=null;
       pts.forEach(({id,pt})=>{
         if(prev){
           const dx=pt.x-prev.pt.x,dz=pt.z-prev.pt.z,rawLen=Math.hypot(dx,dz);
           if(rawLen>=0.5){
             if(!isHwy)allGroundSegs.push({ax:prev.pt.x,az:prev.pt.z,bx:pt.x,bz:pt.z,halfW:w/2+3.4});
-            const startIsInt=intersections.has(prev.id),endIsInt=intersections.has(id);
-            const trimStart=startIsInt?(nodeMaxW.get(prev.id)||w)*0.52:0;
-            const trimEnd=endIsInt?(nodeMaxW.get(id)||w)*0.52:0;
+            const cStart=clusters.find(c=>Math.hypot(c.x-prev.pt.x,c.z-prev.pt.z)<c.w*0.7);
+            const cEnd=clusters.find(c=>Math.hypot(c.x-pt.x,c.z-pt.z)<c.w*0.7);
+            const trimStart=cStart?Math.max(12,cStart.w*0.62):0;
+            const trimEnd=cEnd?Math.max(12,cEnd.w*0.62):0;
             const len=rawLen-trimStart-trimEnd;
             const ang=Math.atan2(dx,dz);
 
             if(len>=0.8){
               segIdx++;
-              const y=isHwy?baseY:baseY+(segIdx%20)*0.0005;
+              const y=isHwy?baseY:baseY+(segIdx%20)*0.0004;
               const sx0=prev.pt.x+dx*(trimStart/rawLen),sz0=prev.pt.z+dz*(trimStart/rawLen);
               const ex0=pt.x-dx*(trimEnd/rawLen),ez0=pt.z-dz*(trimEnd/rawLen);
               const mx=(sx0+ex0)/2,mz=(sz0+ez0)/2;
               const baseTex=isOneway?onewayRoadTex:(isMain||isSec)?mainRoadTex:roadTex;
               const tex=baseTex.clone();tex.needsUpdate=true;tex.repeat.set(1,Math.max(1,len/18));
               const roadMat=new THREE.MeshStandardMaterial({map:tex,roughness:0.35,metalness:0.25,emissive:(isMain||isSec)?0x2b1706:0x160d04,emissiveIntensity:(isMain||isSec)?0.35:0.18,polygonOffset:true,polygonOffsetFactor:isMain?-1:0});
-              const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.4),roadMat);seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
+              const seg=new THREE.Mesh(new THREE.PlaneGeometry(w,len+0.6),roadMat);seg.rotation.set(-Math.PI/2,0,ang);seg.position.set(mx,y,mz);scene.add(seg);
 
-              if((isMain||isSec)&&len>12){
-                if(isMain&&len>18)mainSegs.push({x:mx,z:mz,ang:ang,len:len});
+              if((isMain||isSec)&&len>14){
+                if(isMain&&len>20)mainSegs.push({x:mx,z:mz,ang:ang,len:len});
                 if(!isOneway){
                   const swLen=Math.max(2,len-6);
                   const nx=Math.cos(ang)*(w/2+1.4),nz=-Math.sin(ang)*(w/2+1.4);
@@ -444,7 +448,7 @@ function buildFallbackShinjuku(){
                   const swR=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.12,swLen),walkMat);swR.rotation.y=ang;swR.position.set(mx-nx,0.06,mz-nz);
                   scene.add(swL,swR);
                 }
-                if(len>26&&propIdx++%2===0){
+                if(len>28&&propIdx++%2===0){
                   const lx=Math.cos(ang)*(w/2+0.8),lz=-Math.sin(ang)*(w/2+0.8);
                   addStreetLamp(mx+lx,mz+lz,ang+Math.PI);
                   addRealTree(mx+Math.cos(ang)*(w/2+1.9),mz-Math.sin(ang)*(w/2+1.9));
@@ -456,29 +460,32 @@ function buildFallbackShinjuku(){
               }
             }
 
-            if(!isHwy&&(isMain||isSec)&&rawLen>24){
+            // 統合された大型交差点の手前（幅14m以上の対面通行道路のみ）に赤色舗装・右折レーン・信号機を配置
+            if(!isHwy&&!isOneway&&w>=14&&rawLen>32){
               const sigGrp=Math.abs(Math.round(Math.sin(ang)))>0.5?0:1;
-              if(startIsInt&&rawLen>trimStart+18){
-                const apLen=Math.min(20,rawLen-trimStart-3);
+              if(cStart&&!cEnd&&rawLen>trimStart+18){
+                const apLen=Math.min(18,rawLen-trimStart-4);
                 const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
                 ap.rotation.set(-Math.PI/2,0,ang);
-                ap.position.set(prev.pt.x+dx*((trimStart+apLen/2)/rawLen),0.115,prev.pt.z+dz*((trimStart+apLen/2)/rawLen));
+                ap.position.set(prev.pt.x+dx*((trimStart+apLen/2)/rawLen),0.085,prev.pt.z+dz*((trimStart+apLen/2)/rawLen));
                 scene.add(ap);
-                sigCnt++;
-                const sx=prev.pt.x-dx*(trimStart*0.75/rawLen)-Math.cos(ang)*(w/2+1.0);
-                const sz=prev.pt.z-dz*(trimStart*0.75/rawLen)+Math.sin(ang)*(w/2+1.0);
-                addTrafficLight(sx,sz,ang+Math.PI,sigGrp);
+                const sx=prev.pt.x+dx*(trimStart/rawLen)+Math.cos(ang)*(w/2+1.4);
+                const sz=prev.pt.z+dz*(trimStart/rawLen)-Math.sin(ang)*(w/2+1.4);
+                if(!allGroundSegs.some(g=>distToSeg(sx,sz,g.ax,g.az,g.bx,g.bz)<g.halfW-2.0)){
+                  sigCnt++;addTrafficLight(sx,sz,ang+Math.PI,sigGrp);
+                }
               }
-              if(endIsInt&&rawLen>trimEnd+18){
-                const apLen=Math.min(20,rawLen-trimEnd-3);
+              if(cEnd&&!cStart&&rawLen>trimEnd+18){
+                const apLen=Math.min(18,rawLen-trimEnd-4);
                 const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
                 ap.rotation.set(-Math.PI/2,0,ang+Math.PI);
-                ap.position.set(pt.x-dx*((trimEnd+apLen/2)/rawLen),0.115,pt.z-dz*((trimEnd+apLen/2)/rawLen));
+                ap.position.set(pt.x-dx*((trimEnd+apLen/2)/rawLen),0.085,pt.z-dz*((trimEnd+apLen/2)/rawLen));
                 scene.add(ap);
-                sigCnt++;
-                const sx=pt.x+dx*(trimEnd*0.75/rawLen)+Math.cos(ang)*(w/2+1.0);
-                const sz=pt.z+dz*(trimEnd*0.75/rawLen)-Math.sin(ang)*(w/2+1.0);
-                addTrafficLight(sx,sz,ang,sigGrp);
+                const sx=pt.x-dx*(trimEnd/rawLen)-Math.cos(ang)*(w/2+1.4);
+                const sz=pt.z-dz*(trimEnd/rawLen)+Math.sin(ang)*(w/2+1.4);
+                if(!allGroundSegs.some(g=>distToSeg(sx,sz,g.ax,g.az,g.bx,g.bz)<g.halfW-2.0)){
+                  sigCnt++;addTrafficLight(sx,sz,ang,sigGrp);
+                }
               }
             }
           }
@@ -487,17 +494,14 @@ function buildFallbackShinjuku(){
       });
     }
   });
-  // 2パス目：道路・歩道に1ミリでもはみ出すビル（歩道橋や駅の庇など）を完全除外して建物生成
+
   data.elements.forEach(e=>{
     if(e.type!=='way'||!e.tags||!e.tags.building||!e.nodes||e.nodes.length<3)return;
     const pts=e.nodes.map(id=>nodes.get(id)).filter(Boolean);
     if(pts.length<3)return;
-
     let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
     pts.forEach(p=>{if(p.x<minX)minX=p.x;if(p.x>maxX)maxX=p.x;if(p.z<minZ)minZ=p.z;if(p.z>maxZ)maxZ=p.z;});
     const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,bw=maxX-minX,bd=maxZ-minZ;
-
-    // 建物ポリゴンの頂点・辺の中点・中心点が道路＋歩道幅の内側に入っていたらスキップ
     const checkPts=[{x:cx,z:cz}];
     for(let i=0;i<pts.length;i++){
       const p1=pts[i],p2=pts[(i+1)%pts.length];
