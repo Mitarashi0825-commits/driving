@@ -256,9 +256,9 @@ function addTrafficLight(x,z,ang,group){
     const hood=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.28,12,1,true,0,Math.PI),sigHoodMat);
     hood.rotation.set(Math.PI/2,0,0);hood.position.set(lx,5.35,0.15);grp.add(hood);
   });
-  const lBlu=new THREE.Mesh(new THREE.CircleGeometry(0.17,16),sigOffMat);lBlu.position.set(-3.42,5.35,0.105);
+  const lBlu=new THREE.Mesh(new THREE.CircleGeometry(0.17,16),sigOffMat);lBlu.position.set(-2.38,5.35,0.105);
   const lYel=new THREE.Mesh(new THREE.CircleGeometry(0.17,16),sigOffMat);lYel.position.set(-2.9,5.35,0.105);
-  const lRed=new THREE.Mesh(new THREE.CircleGeometry(0.17,16),sigOffMat);lRed.position.set(-2.38,5.35,0.105);
+  const lRed=new THREE.Mesh(new THREE.CircleGeometry(0.17,16),sigOffMat);lRed.position.set(-3.42,5.35,0.105);
   sigList.push({blu:lBlu,yel:lYel,red:lRed,group});
   const pedBox=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.68,0.24),sigBodyMat);pedBox.position.set(-0.22,3.1,0.12);
   grp.add(pole,arm,wire,ctrlBox,box,lBlu,lYel,lRed,pedBox);scene.add(grp);
@@ -470,14 +470,14 @@ const addToChunk=(x,z,obj)=>{
             const intStart=rawInts.find(r=>r.id===prev.id);
             const intEnd=rawInts.find(r=>r.id===id);
 
-            if(!isHwy&&w>=10&&len>=12){
+            if(!isHwy&&w>=10&&len>=14){
               const sigGrp=Math.abs(Math.round(Math.sin(ang)))>0.5?0:1;
               if(intStart){
-                const off=Math.min(len*0.42,Math.max(9,intStart.w*0.58));
+                const off=Math.min(len*0.48,Math.max(13,intStart.w*0.78));
                 const apKey='s_'+prev.id+'_'+Math.round((ang+Math.PI)*2);
                 if(!placedApKeys.has(apKey)){
                   placedApKeys.add(apKey);
-                  if(!isOneway&&w>=14&&len>=18){
+                  if(!isOneway&&w>=14&&len>=20){
                     const apLen=Math.min(16,len-off-1);
                     if(apLen>=6){
                       const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
@@ -486,17 +486,19 @@ const addToChunk=(x,z,obj)=>{
                       scene.add(ap);
                     }
                   }
-const sx=prev.pt.x+dx*(off/len)-Math.cos(ang)*(w/2+2.2);
-const sz=prev.pt.z+dz*(off/len)+Math.sin(ang)*(w/2+2.2);
-                  pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
+                  const sx=prev.pt.x+dx*(off/len)-Math.cos(ang)*(w/2+2.4);
+                  const sz=prev.pt.z+dz*(off/len)+Math.sin(ang)*(w/2+2.4);
+                  if(!clusters.some(c=>Math.hypot(c.x-sx,c.z-sz)<c.w*0.85)){
+                    pendingProps.push({type:'sig',x:sx,z:sz,ang:ang,grp:sigGrp});
+                  }
                 }
               }
               if(intEnd){
-                const off=Math.min(len*0.42,Math.max(9,intEnd.w*0.58));
+                const off=Math.min(len*0.48,Math.max(13,intEnd.w*0.78));
                 const apKey='e_'+id+'_'+Math.round(ang*2);
                 if(!placedApKeys.has(apKey)){
                   placedApKeys.add(apKey);
-                  if(!isOneway&&w>=14&&len>=18){
+                  if(!isOneway&&w>=14&&len>=20){
                     const apLen=Math.min(16,len-off-1);
                     if(apLen>=6){
                       const ap=new THREE.Mesh(new THREE.PlaneGeometry(w-0.4,apLen),approachMat);
@@ -505,9 +507,11 @@ const sz=prev.pt.z+dz*(off/len)+Math.sin(ang)*(w/2+2.2);
                       scene.add(ap);
                     }
                   }
-const sx=pt.x-dx*(off/len)+Math.cos(ang)*(w/2+2.2);
-const sz=pt.z-dz*(off/len)-Math.sin(ang)*(w/2+2.2);
-                  pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
+                  const sx=pt.x-dx*(off/len)+Math.cos(ang)*(w/2+2.4);
+                  const sz=pt.z-dz*(off/len)-Math.sin(ang)*(w/2+2.4);
+                  if(!clusters.some(c=>Math.hypot(c.x-sx,c.z-sz)<c.w*0.85)){
+                    pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
+                  }
                 }
               }
             }
