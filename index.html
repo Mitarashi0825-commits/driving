@@ -610,7 +610,7 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
     if(o.isMesh&&o.material&&o.material.roughness!==undefined){
       o.material.roughness=Math.min(o.material.roughness,0.28);
     }
-    if(o.isMesh&&o.material&&o.material.color){
+    if(o.isMesh&&o.material&&o.material.color&&!/meter|gauge|dash|interior|cockpit/i.test(o.name)){
       const c=o.material.color;
       const wc=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
       if(wc.z<-0.5&&c.r>0.45&&c.g<0.2&&c.b<0.2){
@@ -619,19 +619,30 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
         const pos=o.geometry.attributes.position;
         if(pos&&wc.y<cd.h*0.78){
           const cols=new Float32Array(pos.count*3);
-          const lC=o.worldToLocal(wc.clone());
-          let maxR=0.01;
+          const pts=[];
           for(let i=0;i<pos.count;i++){
-            const r=Math.hypot(pos.getX(i)-lC.x,pos.getY(i)-lC.y);
-            if(r>maxR)maxR=r;
+            const v3=new THREE.Vector3().fromBufferAttribute(pos,i);
+            o.localToWorld(v3);pts.push(v3);
           }
-          for(let i=0;i<pos.count;i++){
-            const r=Math.hypot(pos.getX(i)-lC.x,pos.getY(i)-lC.y)/maxR;
-            const ring=(r>0.48&&r<0.96)?1.0:0.08;
-            cols[i*3]=ring;cols[i*3+1]=ring*0.05;cols[i*3+2]=ring*0.05;
-          }
+          const grp=[0,1,2,3].map(()=>[]);
+          const xs=pts.map(p=>Math.abs(p.x));
+          const midX=(Math.min(...xs)+Math.max(...xs))*0.5;
+          pts.forEach((p,i)=>grp[(p.x>=0?0:2)+(Math.abs(p.x)>midX?0:1)].push(i));
+          grp.forEach(idxs=>{
+            if(!idxs.length)return;
+            let cx=0,cy=0,maxR=0.005;
+            idxs.forEach(i=>{cx+=pts[i].x;cy+=pts[i].y;});
+            cx/=idxs.length;cy/=idxs.length;
+            idxs.forEach(i=>{const r=Math.hypot(pts[i].x-cx,pts[i].y-cy);if(r>maxR)maxR=r;});
+            idxs.forEach(i=>{
+              const r=Math.hypot(pts[i].x-cx,pts[i].y-cy)/maxR;
+              const ring=r>0.55?1.0:0.0;
+              cols[i*3]=ring;cols[i*3+1]=0;cols[i*3+2]=0;
+            });
+          });
           o.geometry.setAttribute('color',new THREE.BufferAttribute(cols,3));
           o.material.vertexColors=true;
+          o.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vColor.rgb;');};
         }
         tailMats.push(o.material);
       }
@@ -733,26 +744,34 @@ const clk=new THREE.Clock();
   body.rotation.z=THREE.MathUtils.lerp(body.rotation.z,-latG*0.055,6*dt);
   const targetPitch=inp.g&&v>0?-0.014:inp.b&&v>0.5?0.026:0;
   body.rotation.x=THREE.MathUtils.lerp(body.rotation.x,targetPitch,6*dt);
-  tMat.color.setHex(inp.b?0xff3333:lightOn?0xaa0000:0x330000);tgMat.opacity=inp.b?0.85:lightOn?0.2:0;bLt.intensity=inp.b?24:lightOn?2.8:0;
+  tMat.color.setHex(inp.b?0xff3333:lightOn?0xaa0000:0x330000);tgMat.opacity=inp.b?0.85:lightOn?0.2:0;
+  bLt.distance=2.0;bLt.intensity=inp.b?8:lightOn?1.5:0;
   tailMats.forEach(mt=>mt.emissiveIntensity=inp.b?3.2:lightOn?0.55:0.0);
+  const lookAng=hd+(window._camYaw||0),lookPit=window._camPit||0;
   if(vm===0){
-    const camDist=-5.5-(kmh/185)*0.25+(inp.b&&v>1?0.2:0);
-    camera.position.lerp(car.position.clone().add(new THREE.Vector3(0,2.15,camDist).applyAxisAngle(new THREE.Vector3(0,1,0),hd)),0.28);
-    camera.lookAt(car.position.x+Math.sin(hd)*7,car.position.y+1.0,car.position.z+Math.cos(hd)*7);
+    const dist=5.5+(kmh/185)*0.25-(inp.b&&v>1?0.2:0);
+    const ox=-Math.sin(lookAng)*dist*Math.cos(lookPit),oz=-Math.cos(lookAng)*dist*Math.cos(lookPit);
+    const oy=2.15+Math.sin(lookPit)*dist;
+    camera.position.lerp(new THREE.Vector3(car.position.x+ox,car.position.y+oy,car.position.z+oz),0.28);
+    camera.lookAt(car.position.x+Math.sin(lookAng)*7,car.position.y+1.0-lookPit*4,car.position.z+Math.cos(lookAng)*7);
   }else if(vm===1){
     const p=car.position.clone().add(new THREE.Vector3(0,cd.h*0.74,cd.maxZ*0.52).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
-    camera.position.copy(p);camera.lookAt(p.x+Math.sin(hd)*28,p.y-0.5,p.z+Math.cos(hd)*28);
+    camera.position.copy(p);camera.lookAt(p.x+Math.sin(lookAng)*28,p.y-0.5-lookPit*18,p.z+Math.cos(lookAng)*28);
   }else{
-    const offset=new THREE.Vector3(-cd.w*0.18,cd.h*0.80,-0.24);
+    const offset=new THREE.Vector3(-cd.w*0.155,cd.h*0.80,-0.24);
     const p=car.position.clone().add(offset.applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);
-    camera.lookAt(p.x+Math.sin(hd)*28,p.y-0.8,p.z+Math.cos(hd)*28);
+    camera.lookAt(p.x+Math.sin(lookAng)*28,p.y-0.8-lookPit*18,p.z+Math.cos(lookAng)*28);
   }
   spd.textContent=Math.abs(Math.round(v*3.6))+' km/h';
   camera.updateMatrixWorld();
   tilesRenderer.update();
   composer.render();
 })();
+let tx0=0,ty0=0;
+renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===1){tx0=e.touches[0].clientX;ty0=e.touches[0].clientY;}});
+renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===1){window._camYaw=(window._camYaw||0)-(e.touches[0].clientX-tx0)*0.006;window._camPit=THREE.MathUtils.clamp((window._camPit||0)+(e.touches[0].clientY-ty0)*0.004,-0.45,0.65);tx0=e.touches[0].clientX;ty0=e.touches[0].clientY;}});
+vb.addEventListener('click',()=>{window._camYaw=0;window._camPit=0;});
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);};
 </script>
 </body>
