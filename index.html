@@ -612,35 +612,33 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
     if(o.isMesh&&o.material&&o.material.roughness!==undefined){
       o.material.roughness=Math.min(o.material.roughness,0.28);
     }
-    if(o.isMesh&&o.material&&!/meter|gauge|dash|interior|cockpit|tire|wheel|body|paint|bonnet|hood|bumper|fender/i.test(o.name)){
+    if(o.isMesh&&o.material&&!/meter|gauge|dash|interior|cockpit|tire|wheel/i.test(o.name)){
       const wb=new THREE.Box3().setFromObject(o);
       const wc=wb.getCenter(new THREE.Vector3());
       const wsz=wb.getSize(new THREE.Vector3());
-      // 1. リアのテールランプ検出（全レンズを赤色化し、4灯を真円リング発光）
-      if(wc.z<cd.minZ+0.48&&wc.y>cd.h*0.44&&wc.y<cd.h*0.78&&wsz.x>cd.w*0.50){
+      // 1. リアのテールランプ（赤レンズ化＋ハイマウント下の4灯を真円リング発光）
+      if(wc.z<cd.minZ+0.48&&wc.y>cd.h*0.44&&wc.y<cd.h*0.88&&wsz.x>cd.w*0.50){
         o.material=o.material.clone();
         if(o.material.color)o.material.color.setHex(0xdc2626);
         o.material.emissive=new THREE.Color(0xff1a1a);
-        if(wc.y<cd.h*0.70){
-          const cxOut=cd.w*0.335,cxIn=cd.w*0.235,cy=wc.y;
-          const rOut=cd.w*0.046,rIn=cd.w*0.036;
-          o.material.onBeforeCompile=s=>{
-            s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;');
-            s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
-            s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCarPos;\nuniform float uCarHd;');
-            s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 rel=vWPos-uCarPos;\nfloat cs=cos(-uCarHd),sn=sin(-uCarHd);\nfloat lx=rel.x*cs-rel.z*sn;\nfloat d1=abs(length(vec2(abs(lx)-'+cxOut.toFixed(3)+',vWPos.y-'+cy.toFixed(3)+'))-'+rOut.toFixed(3)+');\nfloat d2=abs(length(vec2(abs(lx)-'+cxIn.toFixed(3)+',vWPos.y-'+cy.toFixed(3)+'))-'+rIn.toFixed(3)+');\nfloat ring=smoothstep(0.016,0.005,min(d1,d2));\ntotalEmissiveRadiance*=ring;');
-            s.uniforms.uCarPos={value:car.position};
-            s.uniforms.uCarHd={value:0};
-            o.userData.uTail=s.uniforms;
-          };
-          window._tailObjs=(window._tailObjs||[]);window._tailObjs.push(o);
-        }
+        const cxOut=(cd.w*0.335).toFixed(3),cxIn=(cd.w*0.235).toFixed(3),cy=(cd.h*0.655).toFixed(3);
+        const rOut=(cd.w*0.045).toFixed(3),rIn=(cd.w*0.035).toFixed(3),hiY=(cd.h*0.76).toFixed(3);
+        o.material.onBeforeCompile=s=>{
+          s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;');
+          s.vertexShader=s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
+          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCarPos;\nuniform float uCarHd;');
+          s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 rel=vWPos-uCarPos;\nfloat cs=cos(-uCarHd),sn=sin(-uCarHd);\nfloat lx=rel.x*cs-rel.z*sn;\nfloat d1=abs(length(vec2(abs(lx)-'+cxOut+',rel.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(lx)-'+cxIn+',rel.y-'+cy+'))-'+rIn+');\nfloat ring=rel.y>'+hiY+'?1.0:smoothstep(0.017,0.005,min(d1,d2));\ntotalEmissiveRadiance*=ring;');
+          s.uniforms.uCarPos={value:car.position};
+          s.uniforms.uCarHd={value:0};
+          o.userData.uTail=s.uniforms;
+        };
+        window._tailObjs=(window._tailObjs||[]);window._tailObjs.push(o);
         tailMats.push(o.material);
       }
-      // 2. フロントのヘッドライト検出（前端左右のレンズ・リフレクターを青白く発光）
-      if(wc.z>cd.maxZ-0.65&&wc.y>cd.h*0.35&&wc.y<cd.h*0.65&&Math.abs(wc.x)>cd.w*0.14&&wsz.y<cd.h*0.35){
+      // 2. フロントのヘッドライト（左右一体メッシュ対応・青白く高輝度発光）
+      if(wc.z>cd.maxZ-0.75&&wc.y>cd.h*0.36&&wc.y<cd.h*0.62&&wsz.x>cd.w*0.48&&wsz.y<cd.h*0.26){
         o.material=o.material.clone();
-        o.material.emissive=new THREE.Color(0xe0f2fe);
+        o.material.emissive=new THREE.Color(0xdbeafe);
         o.material.emissiveIntensity=lightOn?4.5:0.0;
         headMats.push(o.material);
       }
