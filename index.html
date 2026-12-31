@@ -650,24 +650,54 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
       const wsz=wb.getSize(new THREE.Vector3());
       const nm=(o.name+' '+(o.material.name||'')).toLowerCase();
 
-      // 1. テールランプ（元のディテール・テクスチャをそのまま発光）
-      const isRearLamp=(wc.z<cd.minZ+0.55 && wc.y>cd.h*0.50 && wc.y<cd.h*0.72 && wsz.y<cd.h*0.22);
+      // 1. テールランプ（外側・内側の4灯すべてを対象化）
+      const isRearLamp=(wc.z<cd.minZ+0.55 && wc.y>cd.h*0.54 && wc.y<cd.h*0.71 && wsz.y<cd.h*0.20 && Math.abs(wc.x)>cd.w*0.14);
       const isTailName=/tail|brake|stop|rear_light|rearlight|lamp_r|light_r/.test(nm);
-      // 2. ハイマウントランプ
-      const isHiMount=(wc.z<cd.minZ+0.95 && wc.y>cd.h*0.78 && Math.abs(wc.x)<cd.w*0.18 && wsz.x<cd.w*0.35 && wsz.y<cd.h*0.08);
 
-      if((isRearLamp || isTailName) && !/wing|spoiler|body|paint|chrome|silver|mirror|exhaust|plate|logo|emblem/.test(nm)){
+      if((isRearLamp || isTailName) && !/wing|spoiler|body|paint|mirror|exhaust|plate|logo|emblem/.test(nm)){
         o.material=o.material.clone();
         o.material.emissive=new THREE.Color(0xff1414);
         if(o.material.map && !o.material.emissiveMap)o.material.emissiveMap=o.material.map;
         o.material.emissiveIntensity=1.5;
+
+        // 外側・内側ともにドーナツ型のリング部分だけを光らせる
+        const toBody=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
+        const cxOut=(cd.w*0.335).toFixed(3),cxIn=(cd.w*0.221).toFixed(3),cy=(cd.h*0.628).toFixed(3);
+        const rOut=(cd.w*0.039).toFixed(3),rIn=(cd.w*0.028).toFixed(3);
+        o.material.onBeforeCompile=s=>{
+          s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
+          s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
+          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;');
+          s.fragmentShader=s.fragmentShader.replace(
+            '#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=smoothstep(0.015,0.004,min(d1,d2));\ntotalEmissiveRadiance*=ring;'
+          );
+          s.uniforms.uToBody={value:toBody};
+        };
         tailMats.push(o.material);
-      }else if(isHiMount && !/wing|spoiler|body|paint|glass|window/.test(nm)){
-        o.material=o.material.clone();
-        o.material.emissive=new THREE.Color(0xff1414);
-        if(o.material.map && !o.material.emissiveMap)o.material.emissiveMap=o.material.map;
-        o.material.emissiveIntensity=0;
-        window._hiMats=(window._hiMats||[]);window._hiMats.push(o.material);
+      }
+
+      // 2. ハイマウントランプ（リア中央のハイマウント位置を含むメッシュから、横長の細長いランプ部分だけをピンポイント発光）
+      if(wc.z<cd.minZ+0.95 && wb.max.y>cd.h*0.72 && wb.min.y<cd.h*0.96 && wb.min.x<-0.02 && wb.max.x>0.02 && !/glass|window|tire|wheel/.test(nm)){
+        const hiMat=o.material.clone();
+        hiMat.emissive=new THREE.Color(0xff1414);
+        hiMat.emissiveIntensity=0;
+        const toBodyHi=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
+        const hiX=(cd.w*0.075).toFixed(3);
+        const yT1=(cd.h*0.725).toFixed(3),yT2=(cd.h*0.752).toFixed(3),zT=(cd.minZ+0.12).toFixed(3);
+        const yR1=(cd.h*0.900).toFixed(3),yR2=(cd.h*0.945).toFixed(3),zR1=(cd.minZ+0.48).toFixed(3),zR2=(cd.minZ+0.82).toFixed(3);
+        hiMat.onBeforeCompile=s=>{
+          s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHiPos;\nuniform mat4 uToBodyHi;');
+          s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHiPos=(uToBodyHi*vec4(position,1.0)).xyz;');
+          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vHiPos;');
+          s.fragmentShader=s.fragmentShader.replace(
+            '#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\nbool inTrunkHi=(abs(vHiPos.x)<'+hiX+' && vHiPos.y>'+yT1+' && vHiPos.y<'+yT2+' && vHiPos.z<'+zT+');\nbool inRoofHi=(abs(vHiPos.x)<'+hiX+' && vHiPos.y>'+yR1+' && vHiPos.y<'+yR2+' && vHiPos.z>'+zR1+' && vHiPos.z<'+zR2+');\ntotalEmissiveRadiance=(inTrunkHi||inRoofHi)?vec3(1.0,0.05,0.05):vec3(0.0);'
+          );
+          s.uniforms.uToBodyHi={value:toBodyHi};
+        };
+        o.material=hiMat;
+        window._hiMats=(window._hiMats||[]);window._hiMats.push(hiMat);
       }
 
       // 3. ヘッドライト（今の完璧な状態を維持）
