@@ -832,15 +832,15 @@ const _dbgRear=new Array();
     grd.addColorStop(1,'rgba(255,200,140,0)');
     g.fillStyle=grd;g.fillRect(0,0,w,h);
   });
-  const revBoxMat=new THREE.MeshBasicMaterial({color:0xfff2d2,transparent:true,opacity:0.35,toneMapped:false});
+  const revBoxMat=new THREE.MeshBasicMaterial({color:0xfff2d2,transparent:true,opacity:0.32,toneMapped:false,depthWrite:false});
   const revBox=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.056,cd.h*0.020),revBoxMat);
-  revBox.position.set(cd.w*0.138,cd.h*0.394,cd.minZ+0.025);
+  revBox.position.set(cd.w*0.138,cd.h*0.394,cd.minZ+0.022);
   revBox.rotation.y=Math.PI;
-  const revSpMat=new THREE.SpriteMaterial({map:revTex,color:0xfff4d8,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
-  const revSp=new THREE.Sprite(revSpMat);
-  revSp.position.set(cd.w*0.138,cd.h*0.394,cd.minZ+0.01);
-  revSp.scale.set(0.13,0.065,1);
-  revGrp.add(revBox,revSp);
+  const revCoreMat=new THREE.MeshBasicMaterial({map:revTex,color:0xfff6dc,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+  const revCore=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.072,cd.h*0.032),revCoreMat);
+  revCore.position.set(cd.w*0.138,cd.h*0.394,cd.minZ+0.018);
+  revCore.rotation.y=Math.PI;
+  revGrp.add(revBox,revCore);
   // 2枚目実車再現：繊細な光の筋＋ヘッドライト表面への密着配置
   headFlareGrp.clear();
   const starTex=mkTex(128,128,(g,w,h)=>{
