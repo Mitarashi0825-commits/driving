@@ -663,17 +663,17 @@ o.material.emissiveIntensity=1.5;
 const toBody=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
 const cxOut=(cd.w*0.335).toFixed(3),cxIn=(cd.w*0.221).toFixed(3),cy=(cd.h*0.628).toFixed(3);
 const rOut=(cd.w*0.039).toFixed(3),rIn=(cd.w*0.028).toFixed(3);
-o.material.onBeforeCompile=s=>{
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
-  s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;');
-  s.fragmentShader=s.fragmentShader.replace(
-    '#include <emissivemap_fragment>',
-    '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=smoothstep(0.016,0.004,min(d1,d2));\ntotalEmissiveRadiance=vec3(1.0,0.05,0.05)*ring;'
-  );
-  s.uniforms.uToBody={value:toBody};
-};
-        tailMats.push(o.material);
+      o.material.customProgramCacheKey=()=>'r34_tail_ring';
+      o.material.onBeforeCompile=s=>{
+        s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
+        s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
+        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;');
+        s.fragmentShader=s.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=smoothstep(0.016,0.004,min(d1,d2));\ntotalEmissiveRadiance*=ring;'
+        );
+        s.uniforms.uToBody={value:toBody};
+      };
       }
 
       // 2. ハイマウントランプ（リア中央のハイマウント位置を含むメッシュから、横長の細長いランプ部分だけをピンポイント発光）
@@ -685,13 +685,14 @@ o.material.onBeforeCompile=s=>{
         const hiX=(cd.w*0.075).toFixed(3);
         const yT1=(cd.h*0.725).toFixed(3),yT2=(cd.h*0.752).toFixed(3),zT=(cd.minZ+0.12).toFixed(3);
         const yR1=(cd.h*0.900).toFixed(3),yR2=(cd.h*0.945).toFixed(3),zR1=(cd.minZ+0.48).toFixed(3),zR2=(cd.minZ+0.82).toFixed(3);
+        hiMat.customProgramCacheKey=()=>'r34_hi_mount';
         hiMat.onBeforeCompile=s=>{
           s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHiPos;\nuniform mat4 uToBodyHi;');
           s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHiPos=(uToBodyHi*vec4(position,1.0)).xyz;');
           s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vHiPos;');
           s.fragmentShader=s.fragmentShader.replace(
             '#include <emissivemap_fragment>',
-            '#include <emissivemap_fragment>\nbool inTrunkHi=(abs(vHiPos.x)<'+hiX+' && vHiPos.y>'+yT1+' && vHiPos.y<'+yT2+' && vHiPos.z<'+zT+');\nbool inRoofHi=(abs(vHiPos.x)<'+hiX+' && vHiPos.y>'+yR1+' && vHiPos.y<'+yR2+' && vHiPos.z>'+zR1+' && vHiPos.z<'+zR2+');\ntotalEmissiveRadiance=(inTrunkHi||inRoofHi)?vec3(1.0,0.05,0.05):vec3(0.0);'
+            '#include <emissivemap_fragment>\nbool inTrunkHi=(abs(vHiPos.x)<'+hiX+' && vHiPos.y>'+yT1+' && vHiPos.y<'+yT2+' && vHiPos.z<'+zT+');\nbool inRoofHi=(abs(vHiPos.x)<'+hiX+' && vHiPos.y>'+yR1+' && vHiPos.y<'+yR2+' && vHiPos.z>'+zR1+' && vHiPos.z<'+zR2+');\ntotalEmissiveRadiance*=(inTrunkHi||inRoofHi)?1.0:0.0;'
           );
           s.uniforms.uToBodyHi={value:toBodyHi};
         };
