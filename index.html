@@ -960,21 +960,29 @@ const clk=new THREE.Clock();
   wheelSvg.style.transform=`rotate(${wheelAng}rad)`;
 
   if(shiftMode==='P'){
-    v=THREE.MathUtils.lerp(v,0,Math.min(1,16*dt));
-    if(Math.abs(v)<0.15)v=0;
+    if(Math.abs(v)>0.15)v-=Math.sign(v)*Math.min(Math.abs(v),19.5*dt);
+    else v=0;
   }else if(inp.b>0.02){
     if(Math.abs(v)>0.2)v-=Math.sign(v)*Math.min(Math.abs(v),19.5*inp.b*dt);
     else v=0;
   }else if(inp.g>0.02 && shiftMode==='D'){
-    let turbo=1.08;
-    if(kmh<35)turbo=0.76;
-    else if(kmh>155)turbo=0.62;
-    else if(kmh>115)turbo=0.85;
-    const drag=0.0017*v*Math.abs(v);
-    v=Math.max(0,v)+(8.6*turbo*inp.g-drag)*dt;
+    if(v<-0.2){
+      v=Math.min(0,v+19.5*inp.g*dt);
+    }else{
+      let turbo=1.08;
+      if(kmh<35)turbo=0.76;
+      else if(kmh>155)turbo=0.62;
+      else if(kmh>115)turbo=0.85;
+      const drag=0.0017*v*Math.abs(v);
+      v=Math.max(0,v)+(8.6*turbo*inp.g-drag)*dt;
+    }
   }else if(inp.g>0.02 && shiftMode==='R'){
-    const drag=0.002*v*Math.abs(v);
-    v=Math.min(0,v)-(6.8*inp.g+drag)*dt;
+    if(v>0.2){
+      v=Math.max(0,v-19.5*inp.g*dt);
+    }else{
+      const drag=0.002*v*Math.abs(v);
+      v=Math.min(0,v)-(6.8*inp.g+drag)*dt;
+    }
   }else{
     const rollRes=(0.55+0.0018*v*v)*Math.sign(v);
     v=Math.abs(v)<0.08?0:v-rollRes*dt;
@@ -1072,7 +1080,7 @@ const clk=new THREE.Clock();
     else{for(let g=1;g<=6;g++){if(kmh<=gearMaxSpd[g]){gear=g;break;}}}
     let rpm=900;
     if(gear===-2||gear===0){rpm=900+inp.g*7400;}
-    else if(gear===-1){rpm=950+(kmh/41)*6800+inp.g*400;}
+    else if(gear===-1){rpm=Math.round(950+(kmh/41)*6800+inp.g*400);}
     else{
       const prevMax=gear===1?0:gearMaxSpd[gear-1]*0.68;
       const ratio=THREE.MathUtils.clamp((kmh-prevMax)/(gearMaxSpd[gear]-prevMax),0,1);
