@@ -23,6 +23,15 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 .on{background:rgba(255,170,51,.55);border-color:#ffaa33}
 .ped{width:76px;height:76px;border-radius:16px;font-size:15px}
 #gas{border-color:#00e676}#brk{border-color:#ff5252}
+#wheelWrap{width:136px;height:136px;position:relative;touch-action:none}
+#wheelSvg{width:100%;height:100%;filter:drop-shadow(0 4px 10px rgba(0,0,0,.7));pointer-events:none}
+.pedalSlot{width:62px;height:132px;border-radius:14px;background:rgba(15,15,20,.65);border:2px solid #fff;position:relative;overflow:hidden;touch-action:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+#brkSlot{border-color:#ff5252}#gasSlot{border-color:#00e676}
+.pedalFill{width:100%;height:0%;pointer-events:none}
+#brkFill{background:linear-gradient(to top,rgba(255,82,82,.35),rgba(255,82,82,.85))}
+#gasFill{background:linear-gradient(to top,rgba(0,230,118,.35),rgba(0,230,118,.85))}
+.pedalLbl{position:absolute;bottom:8px;font-size:11px;font-weight:bold;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+.pedalPct{position:absolute;top:8px;font-size:11px;font-weight:bold;color:#fff;opacity:.85;pointer-events:none}
 </style>
 <script>window.addEventListener('error',e=>{const m=document.getElementById('loadMsg');if(m)m.textContent='エラー('+e.lineno+'行目): '+e.message;});</script>
 </head>
@@ -39,9 +48,23 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   <button class="tb" id="vb">📷 VIEW: 後方</button>
   <button class="tb" id="tb">🌃 TIME: 夜景</button>
 </div>
-<div class="ctrls" id="ctrlUi">
-  <div class="grp"><div class="btn" id="l">◀</div><div class="btn" id="r">▶</div></div>
-  <div class="grp"><div class="btn ped" id="brk">BRAKE</div><div class="btn ped" id="gas">ACCEL</div></div>
+<div class="ctrls" id="ctrlUi" style="align-items:flex-end;padding:0 18px">
+  <div class="grp">
+    <div id="wheelWrap">
+      <svg id="wheelSvg" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#1e293b" stroke-width="11"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#475569" stroke-width="11" stroke-dasharray="60 35" stroke-dashoffset="15"/>
+        <rect x="57" y="4" width="6" height="12" rx="2" fill="#ef4444"/>
+        <path d="M14 58 L44 58 L48 66 L14 66 Z M106 58 L76 58 L72 66 L106 66 Z M54 74 L66 74 L64 106 L56 106 Z" fill="#334155"/>
+        <circle cx="60" cy="62" r="18" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+        <text x="60" y="65" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="bold" letter-spacing="1">GT-R</text>
+      </svg>
+    </div>
+  </div>
+  <div class="grp" style="gap:12px">
+    <div class="pedalSlot" id="brkSlot"><div class="pedalFill" id="brkFill"></div><span class="pedalPct" id="brkPct">0%</span><span class="pedalLbl">BRAKE</span></div>
+    <div class="pedalSlot" id="gasSlot"><div class="pedalFill" id="gasFill"></div><span class="pedalPct" id="gasPct">0%</span><span class="pedalLbl">ACCEL</span></div>
+  </div>
 </div>
 <script type="module">
 const st=document.getElementById('st'),ms=document.getElementById('ms'),spd=document.getElementById('spd'),lb=document.getElementById('lb'),vb=document.getElementById('vb'),tb=document.getElementById('tb');
@@ -778,9 +801,26 @@ ms.style.whiteSpace='pre-wrap';ms.textContent=_dbgRear.join('\n');
   syncLight();
   carReady=true;checkReady();
 },undefined,()=>{loadMsg.textContent='車データ読込エラー';carReady=true;checkReady();});
-const inp={l:0,r:0,g:0,b:0};
-const bind=(id,k)=>{const el=document.getElementById(id);const on=e=>{e.preventDefault();inp[k]=1;el.classList.add('on');};const off=e=>{e.preventDefault();inp[k]=0;el.classList.remove('on');};el.ontouchstart=el.onmousedown=on;el.ontouchend=el.onmouseup=off;};
-bind('l','l');bind('r','r');bind('gas','g');bind('brk','b');
+const inp={steer:0,g:0,b:0};
+let wheelAng=0,wheelTouchId=null,prevTouchAng=0;
+const wheelWrap=document.getElementById('wheelWrap'),wheelSvg=document.getElementById('wheelSvg');
+const getWheelAng=(t)=>{const r=wheelWrap.getBoundingClientRect();return Math.atan2(t.clientY-(r.top+r.height/2),t.clientX-(r.left+r.width/2));};
+wheelWrap.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(wheelTouchId===null){const t=e.changedTouches[0];wheelTouchId=t.identifier;prevTouchAng=getWheelAng(t);}},{passive:false});
+wheelWrap.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches){if(t.identifier===wheelTouchId){const a=getWheelAng(t);let da=a-prevTouchAng;if(da>Math.PI)da-=Math.PI*2;if(da<-Math.PI)da+=Math.PI*2;wheelAng=THREE.MathUtils.clamp(wheelAng+da,-7.85,7.85);prevTouchAng=a;}}},{passive:false});
+const endWheel=e=>{for(const t of e.changedTouches)if(t.identifier===wheelTouchId)wheelTouchId=null;};
+wheelWrap.addEventListener('touchend',endWheel);wheelWrap.addEventListener('touchcancel',endWheel);
+
+const bindPedal=(slotId,fillId,pctId,key)=>{
+  const slot=document.getElementById(slotId),fill=document.getElementById(fillId),pct=document.getElementById(pctId);
+  let tid=null;
+  const update=t=>{const r=slot.getBoundingClientRect();const val=THREE.MathUtils.clamp((r.bottom-t.clientY)/r.height,0,1);inp[key]=val;fill.style.height=(val*100)+'%';pct.textContent=Math.round(val*100)+'%';};
+  slot.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(tid===null){tid=e.changedTouches[0].identifier;update(e.changedTouches[0]);}},{passive:false});
+  slot.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===tid)update(t);},{passive:false});
+  const end=e=>{for(const t of e.changedTouches)if(t.identifier===tid){tid=null;inp[key]=0;fill.style.height='0%';pct.textContent='0%';}};
+  slot.addEventListener('touchend',end);slot.addEventListener('touchcancel',end);
+};
+bindPedal('brkSlot','brkFill','brkPct','b');
+bindPedal('gasSlot','gasFill','gasPct','g');
 
 const clk=new THREE.Clock();
 (function loop(){
@@ -809,17 +849,24 @@ const clk=new THREE.Clock();
     composer.render();return;
   }
 
+    if(wheelTouchId===null){
+    wheelAng=THREE.MathUtils.lerp(wheelAng,0,Math.min(1,(3.8+kmh*0.03)*dt));
+    if(Math.abs(wheelAng)<0.01)wheelAng=0;
+  }
+  inp.steer=-wheelAng/7.85;
+  wheelSvg.style.transform=`rotate(${wheelAng}rad)`;
+
   const kmh=Math.abs(v*3.6);
-  if(inp.g){
+  if(inp.g>0.02){
     let turbo=1.08;
     if(kmh<35)turbo=0.76;
     else if(kmh>155)turbo=0.62;
     else if(kmh>115)turbo=0.85;
     const drag=0.0017*v*Math.abs(v);
-    v=v+(8.6*turbo-drag)*dt;
-  }else if(inp.b){
-    if(v>0.4)v=Math.max(0,v-19.5*dt);
-    else v=Math.max(-7.5,v-5.5*dt);
+    v=v+(8.6*turbo*inp.g-drag)*dt;
+  }else if(inp.b>0.02){
+    if(v>0.4)v=Math.max(0,v-19.5*inp.b*dt);
+    else v=Math.max(-7.5,v-5.5*inp.b*dt);
   }else{
     const rollRes=(0.55+0.0018*v*v)*Math.sign(v);
     v=Math.abs(v)<0.08?0:v-rollRes*dt;
@@ -827,13 +874,11 @@ const clk=new THREE.Clock();
   v=THREE.MathUtils.clamp(v,-7.5,51.5);
 
   const spdRatio=THREE.MathUtils.clamp(kmh/150,0,1);
-  const maxSteer=THREE.MathUtils.lerp(0.32,0.055,Math.pow(spdRatio,0.75));
-  const steerInput=(inp.l?1:0)-(inp.r?1:0);
-  const steerSpd=steerInput!==0?3.4:5.0;
-  stA=THREE.MathUtils.lerp(stA,steerInput*maxSteer,steerSpd*dt);
+  const maxSteer=THREE.MathUtils.lerp(0.34,0.065,Math.pow(spdRatio,0.75));
+  stA=THREE.MathUtils.lerp(stA,inp.steer*maxSteer,12*dt);
 
   fronts.forEach(p=>p.rotation.y=stA);wheels.forEach(w=>w.rotation.x+=(v*dt)/0.33);
-  if(steerWheel)steerWheel.rotation.z=-stA*2.8;
+  if(steerWheel)steerWheel.rotation.z=wheelAng;
 
   const wheelBase=2.665;
   const gripLoss=THREE.MathUtils.clamp((kmh*Math.abs(stA)-10)/28,0,0.58);
