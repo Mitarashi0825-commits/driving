@@ -640,7 +640,7 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
   const wNodes=[],sNodes=[];
   const headMats=[];
   window._headMats=headMats;
-const _dbgRear=[];
+const _dbgRear=new Array();
   m.traverse(o=>{
     if(o.isMesh&&o.material&&o.material.roughness!==undefined){
       o.material.roughness=Math.min(o.material.roughness,0.28);
