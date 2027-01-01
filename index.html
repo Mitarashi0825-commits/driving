@@ -561,32 +561,31 @@ pendingProps.push({type:'sig',x:sx,z:sz,ang:ang+Math.PI,grp:sigGrp});
   ms.textContent='新宿広域実測 道路'+roadCnt+'本 / ビル'+bldgCnt+'棟 / 信号'+sigCnt+'基';
   mapReady=true;checkReady();
 })();
-const spL=new THREE.SpotLight(0xe0f2fe,180,160,0.58,0.45,1);spL.position.set(0.64,0.68,2.1);spL.target.position.set(0.64,0,30);
-const spR=new THREE.SpotLight(0xe0f2fe,180,160,0.58,0.45,1);spR.position.set(-0.64,0.68,2.1);spR.target.position.set(-0.64,0,30);
+const spL=new THREE.SpotLight(0xf0f8ff,180,150,0.55,0.45,1);spL.position.set(0.64,0.65,2.35);spL.target.position.set(0.64,0.1,32);
+const spR=new THREE.SpotLight(0xf0f8ff,180,150,0.55,0.45,1);spR.position.set(-0.64,0.65,2.35);spR.target.position.set(-0.64,0.1,32);
 body.add(spL,spL.target,spR,spR.target);
 
-const headFlareTex=mkTex(128,128,(g,w,h)=>{
-  const grd=g.createRadialGradient(w/2,h/2,1,w/2,h/2,w/2);
-  grd.addColorStop(0,'rgba(255,255,255,1.0)');
-  grd.addColorStop(0.25,'rgba(224,242,254,0.75)');
-  grd.addColorStop(0.6,'rgba(186,230,253,0.18)');
-  grd.addColorStop(1,'rgba(186,230,253,0)');
-  g.fillStyle=grd;g.fillRect(0,0,w,h);
-});
-const headFlareMat=new THREE.SpriteMaterial({
-  map:headFlareTex,color:0xffffff,transparent:true,
-  blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false
-});
-const headFlareGrp=new THREE.Group();body.add(headFlareGrp);
-
+const headFlareGrp=new THREE.Group();headFlareGrp.visible=false;body.add(headFlareGrp);
 const tGrp=new THREE.Group();body.add(tGrp);
-const bLt=new THREE.PointLight(0xff1111,1.2,3.5);body.add(bLt);
+const bLt=new THREE.PointLight(0xff1111,0,3.5);body.add(bLt);
 
+let lightMode=1;
 const syncLight=()=>{
-  spL.visible=spR.visible=headFlareGrp.visible=lightOn;
-  lb.textContent=lightOn?'💡 LIGHT: ON':'💡 LIGHT: OFF';
+  lightOn=(lightMode>0);
+  spL.visible=spR.visible=lightOn;
+  if(lightMode===1){
+    spL.intensity=spR.intensity=190;spL.distance=140;spR.distance=140;spL.angle=0.52;spR.angle=0.52;
+    spL.target.position.set(0.64,-0.3,28);spR.target.position.set(-0.64,-0.3,28);
+    lb.textContent='💡 LIGHT: LOW';
+  }else if(lightMode===2){
+    spL.intensity=spR.intensity=420;spL.distance=260;spR.distance=260;spL.angle=0.68;spR.angle=0.68;
+    spL.target.position.set(0.64,0.4,55);spR.target.position.set(-0.64,0.4,55);
+    lb.textContent='🔦 LIGHT: HIGH';
+  }else{
+    lb.textContent='💡 LIGHT: OFF';
+  }
 };
-lb.onclick=()=>{lightOn=!lightOn;syncLight();};
+lb.onclick=()=>{lightMode=(lightMode+1)%3;syncLight();};
 vb.onclick=()=>{vm=(vm+1)%3;vb.textContent=vm===0?'📷 VIEW: 後方':vm===1?'📷 VIEW: ボンネット':'📷 VIEW: 車内';};
 tb.onclick=()=>{
   timeMode=(timeMode+1)%3;
@@ -694,12 +693,29 @@ const _dbgRear=new Array();
         o.material=Array.isArray(o.material)?cloned:cloned[0];
       }
 
-      // 2. ヘッドライト（今の完璧な状態を維持）
+      // 2. ヘッドライト（実車写真準拠：ロービーム＝外側2灯、ハイビーム＝内側1灯も追加点灯）
       if(wc.z>cd.maxZ-0.75&&wc.y>cd.h*0.36&&wc.y<cd.h*0.62&&wsz.x>cd.w*0.48&&wsz.y<cd.h*0.26){
         const cloned=mats.map(mt=>{
           const c=mt.clone();
-          c.emissive=new THREE.Color(0xe0f2fe);
-          c.emissiveIntensity=lightOn?5.8:0.0;
+          c.emissive=new THREE.Color(0xf0f8ff);
+          c.emissiveIntensity=1.0;
+          const toBodyHead=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
+          const hxPos=(cd.w*0.378).toFixed(3),hxLow=(cd.w*0.312).toFixed(3),hxHigh=(cd.w*0.236).toFixed(3);
+          const hyMain=(cd.h*0.488).toFixed(3),hyPos=(cd.h*0.478).toFixed(3);
+          c.customProgramCacheKey=()=>'r34_head_3lamp_v1';
+          c.onBeforeCompile=s=>{
+            s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nuniform mat4 uToBodyHead;');
+            s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHeadPos=(uToBodyHead*vec4(position,1.0)).xyz;');
+            s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nuniform float uLowPow;\nuniform float uHighPow;');
+            s.fragmentShader=s.fragmentShader.replace(
+              '#include <emissivemap_fragment>',
+              '#include <emissivemap_fragment>\nfloat ax=abs(vHeadPos.x);\nfloat dPos=length(vec2((ax-'+hxPos+')*1.1,(vHeadPos.y-'+hyPos+')*1.0));\nfloat dLow=length(vec2((ax-'+hxLow+')*0.75,(vHeadPos.y-'+hyMain+')*1.0));\nfloat dHigh=length(vec2((ax-'+hxHigh+')*0.85,(vHeadPos.y-'+hyMain+')*1.0));\nfloat lampPos=smoothstep(0.036,0.010,dPos)*0.85;\nfloat lampLow=smoothstep(0.056,0.014,dLow)*1.25;\nfloat lampHigh=smoothstep(0.048,0.014,dHigh)*1.20;\ntotalEmissiveRadiance=((lampPos+lampLow)*uLowPow + lampHigh*uHighPow)*vec3(0.92,0.97,1.0);'
+            );
+            s.uniforms.uToBodyHead={value:toBodyHead};
+            s.uniforms.uLowPow={value:5.8};
+            s.uniforms.uHighPow={value:0.0};
+            c.userData.uHead=s.uniforms;
+          };
           headMats.push(c);
           return c;
         });
@@ -813,7 +829,13 @@ const clk=new THREE.Clock();
       mt.userData.uTail.uHiPow.value=inp.b?4.5:0.0;
     }
   });
-  if(window._headMats)window._headMats.forEach(mt=>mt.emissiveIntensity=lightOn?5.8:0.0);
+  if(window._headMats)window._headMats.forEach(mt=>{
+    mt.emissiveIntensity=1.0;
+    if(mt.userData.uHead){
+      mt.userData.uHead.uLowPow.value=(lightMode>=1)?5.8:0.0;
+      mt.userData.uHead.uHighPow.value=(lightMode===2)?6.5:0.0;
+    }
+  });
   const lookAng=hd+(window._camYaw||0),lookPit=window._camPit||0;
   if(vm===0){
   const dist=(5.5+(kmh/185)*0.25-(inp.b&&v>1?0.2:0))*(window._camZoom||1.0);
