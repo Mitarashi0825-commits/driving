@@ -867,7 +867,7 @@ const clk=new THREE.Clock();
     let retRate=0;
     if(v>1.2){
       const spdFactor=THREE.MathUtils.clamp((kmh-4)/110,0,1);
-      retRate=0.12+Math.pow(spdFactor,1.4)*2.4;
+      retRate=0.22+Math.pow(spdFactor,1.3)*3.8;
     }else if(v<-1.2){
       retRate=0.15;
     }
