@@ -45,17 +45,21 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   #wheelWrap{width:118px;height:118px}
   .pedalSlot{width:56px;height:114px}
 }
-#tachoWrap{position:fixed;bottom:164px;left:50%;transform:translateX(-50%);width:220px;background:rgba(10,8,14,.78);border:1.5px solid rgba(255,170,51,.5);border-radius:12px;padding:7px 12px;z-index:18;display:none;backdrop-filter:blur(4px);box-shadow:0 4px 16px rgba(0,0,0,.6)}
-.tachoTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
-#gearBox{background:#ff9800;color:#000;font-weight:900;font-size:15px;width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center}
-#rpmVal{color:#fff;font-size:13px;font-weight:bold;letter-spacing:.5px}
-#rpmBarBg{width:100%;height:8px;background:#1e293b;border-radius:4px;overflow:hidden;position:relative}
-#rpmBar{width:10%;height:100%;background:linear-gradient(90deg,#38bdf8 0%,#22c55e 55%,#facc15 80%,#ef4444 92%);transition:width .05s linear}
-#revLed{width:10px;height:10px;border-radius:50%;background:#334155;box-shadow:none}
-#revLed.warn{background:#facc15;box-shadow:0 0 8px #facc15}
-#revLed.red{background:#ff1744;box-shadow:0 0 12px #ff1744}
+#tachoWrap{position:fixed;bottom:160px;left:50%;transform:translateX(-50%);width:296px;background:radial-gradient(ellipse 68% 58% at 50% 56%,rgba(8,10,16,.86) 0%,rgba(8,10,16,.55) 55%,rgba(8,10,16,0) 85%);padding:2px 6px 6px;z-index:18;display:none;pointer-events:none;font-family:'Arial Black','Arial Narrow',-apple-system,sans-serif}
+#tachoSvg{width:100%;height:42px;display:block;overflow:visible}
+.gtRow{display:flex;align-items:center;justify-content:center;margin-top:-7px}
+.gtLeft{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding-right:13px;min-width:112px}
+#gtSpd{color:#ffffff;font-size:33px;font-weight:900;font-style:italic;line-height:.92;letter-spacing:1.5px;transform:scaleX(1.14);transform-origin:right center;text-shadow:0 0 10px rgba(255,255,255,.28),0 2px 6px rgba(0,0,0,.95)}
+.gtUnit{color:#e2e8f0;font-size:9px;font-weight:700;letter-spacing:.8px;margin-top:2px;opacity:.9}
+.gtDiv{width:1.5px;height:38px;background:linear-gradient(to bottom,rgba(255,255,255,.05),rgba(255,255,255,.85) 30%,rgba(255,255,255,.85) 70%,rgba(255,255,255,.05))}
+.gtRight{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding-left:13px;min-width:118px}
+.gtGearLine{display:flex;align-items:baseline;gap:7px}
+#gtGear{color:#ffffff;font-size:36px;font-weight:900;font-style:italic;line-height:.92;text-shadow:0 0 10px rgba(255,255,255,.28),0 2px 6px rgba(0,0,0,.95)}
+#gtRpm{color:#38bdf8;font-size:13px;font-weight:900;font-style:italic;letter-spacing:.3px;text-shadow:0 0 8px rgba(56,189,248,.45),0 1px 4px rgba(0,0,0,.95)}
+.gtMt{color:#cbd5e1;font-size:8.5px;font-weight:800;letter-spacing:1.2px;margin-top:2px;opacity:.85}
 @media (orientation:landscape) and (max-height:500px){
-  #tachoWrap{bottom:14px;width:190px;padding:5px 10px}
+  #tachoWrap{bottom:8px;width:254px}
+  #gtSpd{font-size:27px}#gtGear{font-size:30px}#gtRpm{font-size:11px}
 }
 </style>
 <script>window.addEventListener('error',e=>{const m=document.getElementById('loadMsg');if(m)m.textContent='エラー('+e.lineno+'行目): '+e.message;});</script>
@@ -74,12 +78,15 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   <button class="tb" id="tb">🌃 TIME: 夜景</button>
 </div>
 <div id="tachoWrap">
-  <div class="tachoTop">
-    <div id="gearBox">N</div>
-    <div id="rpmVal">900 RPM</div>
-    <div id="revLed"></div>
+  <svg id="tachoSvg" viewBox="0 0 280 42"></svg>
+  <div class="gtRow">
+    <div class="gtLeft"><div id="gtSpd">0</div><div class="gtUnit">km/h</div></div>
+    <div class="gtDiv"></div>
+    <div class="gtRight">
+      <div class="gtGearLine"><span id="gtGear">N</span><span id="gtRpm">900 RPM</span></div>
+      <div class="gtMt">MT</div>
+    </div>
   </div>
-  <div id="rpmBarBg"><div id="rpmBar"></div></div>
 </div>
 <div class="ctrls" id="ctrlUi" style="align-items:flex-end;padding:0 18px">
   <div class="grp">
@@ -990,7 +997,24 @@ const clk=new THREE.Clock();
   }
   if(window._winMats)window._winMats.forEach(gm=>{gm.opacity=(vm===2)?0.08:gm.userData.origOp;});
   spd.textContent=Math.abs(Math.round(v*3.6))+' km/h';
-  const tachoWrap=document.getElementById('tachoWrap');
+  const tachoWrap=document.getElementById('tachoWrap'),tachoSvg=document.getElementById('tachoSvg');
+  if(!tachoSvg.dataset.init){
+    tachoSvg.dataset.init='1';
+    let s='<defs><filter id="gtGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+    s+='<path d="M 12,24 Q 140,3 268,24" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>';
+    s+='<path d="M 10,33 Q 140,14 270,33" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>';
+    const cnt=34;
+    for(let i=0;i<cnt;i++){
+      const t=i/(cnt-1);
+      const x=14+t*246;
+      const yTop=25.5-Math.sin(t*Math.PI)*18.5;
+      const h=6.5+t*3.2;
+      const w=4.4+t*1.2;
+      const skew=-2.2-t*1.6;
+      s+=`<polygon class="gtSeg" points="${x},${yTop} ${x+w},${yTop-0.4} ${x+w+skew},${yTop+h-0.4} ${x+skew},${yTop+h}" fill="rgba(255,255,255,0.12)"/>`;
+    }
+    tachoSvg.innerHTML=s;
+  }
   if(gameStarted && vm!==2){
     tachoWrap.style.display='block';
     const gearMaxSpd=[0,58,96,134,172,215,275];
@@ -1007,12 +1031,31 @@ const clk=new THREE.Clock();
       rpm=Math.round(1400+ratio*6900+inp.g*350);
     }
     rpm=THREE.MathUtils.clamp(rpm,850,8600);
-    document.getElementById('gearBox').textContent=gear===-1?'R':gear===0?'N':gear;
-    document.getElementById('gearBox').style.background=gear===-1?'#ef4444':rpm>7800?'#ff1744':'#ff9800';
-    document.getElementById('rpmVal').textContent=rpm+' RPM';
-    document.getElementById('rpmBar').style.width=((rpm/8600)*100)+'%';
-    const led=document.getElementById('revLed');
-    led.className=rpm>7900?'red':rpm>7000?'warn':'';
+    const segs=tachoSvg.querySelectorAll('.gtSeg');
+    const activeCnt=Math.round((rpm/8600)*segs.length);
+    const isRev=(rpm>=7950),revFlash=(Math.floor(elap*20)%2===0);
+    for(let i=0;i<segs.length;i++){
+      const seg=segs[i];
+      if(i>=activeCnt){
+        seg.setAttribute('fill','rgba(255,255,255,0.12)');
+        seg.removeAttribute('filter');
+        continue;
+      }
+      if(isRev){
+        seg.setAttribute('fill',revFlash?'#38bdf8':'rgba(56,189,248,0.15)');
+        if(revFlash)seg.setAttribute('filter','url(#gtGlow)');else seg.removeAttribute('filter');
+      }else{
+        const r=i/(segs.length-1);
+        const col=r<0.52?'#ef4444':r<0.78?'#ec4899':'#38bdf8';
+        seg.setAttribute('fill',col);
+        if(i>=activeCnt-3)seg.setAttribute('filter','url(#gtGlow)');else seg.removeAttribute('filter');
+      }
+    }
+    const gEl=document.getElementById('gtGear');
+    gEl.textContent=gear===-1?'R':gear===0?'N':gear;
+    gEl.style.color=(isRev&&revFlash)?'#38bdf8':gear===-1?'#ef4444':'#ffffff';
+    document.getElementById('gtSpd').textContent=Math.abs(Math.round(v*3.6));
+    document.getElementById('gtRpm').textContent=rpm+' RPM';
   }else{
     tachoWrap.style.display='none';
   }
