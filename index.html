@@ -739,7 +739,7 @@ const _dbgRear=new Array();
       const nm=(o.name+' '+matNames).toLowerCase();
 
       // 1. リア側の全対象メッシュ（テール4灯リング＋ハイマウント＋R34実車準拠の左側バックランプ）
-      if(wb.min.z<cd.minZ+0.95 && wb.max.y>cd.h*0.26 && !/mirror|exhaust|plate|logo|emblem/.test(nm)){
+      if(wb.min.z<cd.minZ+1.1 && wb.max.y>cd.h*0.20 && !/mirror|exhaust|plate|logo|emblem/.test(nm)){
         const cloned=mats.map(mt=>{
           const c=mt.clone();
           if(wc.z<cd.minZ+0.55 && wc.y>cd.h*0.52 && wc.y<cd.h*0.72 && Math.abs(wc.x)>cd.w*0.14 && c.color){
@@ -756,16 +756,16 @@ const _dbgRear=new Array();
           const hiX=(cd.w*0.042).toFixed(3);
           const yT1=(cd.h*0.702).toFixed(3),yT2=(cd.h*0.714).toFixed(3),zT=(cd.minZ+0.15).toFixed(3);
           const yR1=(cd.h*0.895).toFixed(3),yR2=(cd.h*0.950).toFixed(3),zR1=(cd.minZ+0.45).toFixed(3),zR2=(cd.minZ+0.85).toFixed(3);
-          const revX=(cd.w*0.188).toFixed(3),revY=(cd.h*0.352).toFixed(3),revMaxZ=(cd.minZ+0.32).toFixed(3);
+          const revX=(-cd.w*0.182).toFixed(3),revY=(cd.h*0.335).toFixed(3),revMaxZ=(cd.minZ+0.45).toFixed(3);
 
-          c.customProgramCacheKey=()=>'r34_rear_all_v5';
+          c.customProgramCacheKey=()=>'r34_rear_all_v6';
           c.onBeforeCompile=s=>{
             s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
             s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
             s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform float uTailPow;\nuniform float uHiPow;\nuniform float uRevPow;');
             s.fragmentShader=s.fragmentShader.replace(
               '#include <emissivemap_fragment>',
-              '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cyOut+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cyIn+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep(0.018,0.005,min(d1,d2)):0.0;\nbool inTrunkHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yT1+' && vLocalBodyPos.y<'+yT2+' && vLocalBodyPos.z<'+zT+');\nbool inRoofHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yR1+' && vLocalBodyPos.y<'+yR2+' && vLocalBodyPos.z>'+zR1+' && vLocalBodyPos.z<'+zR2+');\nfloat hi=(inTrunkHi||inRoofHi)?1.0:0.0;\nvec2 pRev=vec2(vLocalBodyPos.x-'+revX+',vLocalBodyPos.y-'+revY+');\nvec2 qRev=abs(vec2(pRev.x*0.42,pRev.y*1.45))-vec2(0.024,0.012);\nfloat dRevBox=length(max(qRev,0.0))+min(max(qRev.x,qRev.y),0.0)+0.024;\nfloat dRevCore=length(vec2(pRev.x*0.75,pRev.y*1.35));\nfloat revMask=(vLocalBodyPos.z<'+revMaxZ+' && vLocalBodyPos.x>0.0)?(pow(smoothstep(0.032,0.004,dRevCore),1.6)*1.5 + smoothstep(0.042,0.014,dRevBox)*0.85):0.0;\ntotalEmissiveRadiance = vec3(1.0,0.08,0.08)*(ring*uTailPow + hi*uHiPow) + vec3(1.0,0.94,0.80)*(revMask*uRevPow);'
+              '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cyOut+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cyIn+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep(0.018,0.005,min(d1,d2)):0.0;\nbool inTrunkHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yT1+' && vLocalBodyPos.y<'+yT2+' && vLocalBodyPos.z<'+zT+');\nbool inRoofHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yR1+' && vLocalBodyPos.y<'+yR2+' && vLocalBodyPos.z>'+zR1+' && vLocalBodyPos.z<'+zR2+');\nfloat hi=(inTrunkHi||inRoofHi)?1.0:0.0;\nvec2 pRev=vec2(vLocalBodyPos.x-('+revX+'),vLocalBodyPos.y-'+revY+');\nvec2 qRev=abs(vec2(pRev.x*0.38,pRev.y*1.45))-vec2(0.026,0.013);\nfloat dRevBox=length(max(qRev,0.0))+min(max(qRev.x,qRev.y),0.0)+0.026;\nfloat dRevCore=length(vec2(pRev.x*0.65,pRev.y*1.35));\nfloat revMask=(vLocalBodyPos.z<'+revMaxZ+' && vLocalBodyPos.x<0.0)?(pow(smoothstep(0.036,0.004,dRevCore),1.5)*1.8 + smoothstep(0.048,0.014,dRevBox)*1.1):0.0;\ntotalEmissiveRadiance = vec3(1.0,0.08,0.08)*(ring*uTailPow + hi*uHiPow) + vec3(1.0,0.94,0.78)*(revMask*uRevPow);'
             );
             s.uniforms.uToBody={value:toBody};
             s.uniforms.uTailPow={value:1.0};
