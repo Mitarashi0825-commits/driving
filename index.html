@@ -775,6 +775,7 @@ const _dbgRear=new Array();
     p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
   }
 ms.style.whiteSpace='pre-wrap';ms.textContent=_dbgRear.join('\n');
+  syncLight();
   carReady=true;checkReady();
 },undefined,()=>{loadMsg.textContent='車データ読込エラー';carReady=true;checkReady();});
 const inp={l:0,r:0,g:0,b:0};
