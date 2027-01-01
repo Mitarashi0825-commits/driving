@@ -682,31 +682,31 @@ const _dbgRear=new Array();
         o.material=Array.isArray(o.material)?cloned:cloned[0];
       }
 
-      // 2. ヘッドライト（統合メッシュ対応：座標のX・Y・Zすべてを厳密に絞って3灯だけをピンポイント発光）
+      // 2. ヘッドライト（実車写真準拠：芯の鋭いHID発光＋リフレクター反射＋ベゼルの照り返し）
       if(wb.max.z>cd.maxZ-0.95 && wb.max.y>cd.h*0.32 && wb.min.y<cd.h*0.66 && !/mirror|exhaust|plate|logo|emblem|tire|wheel|brake/.test(nm)){
         const cloned=mats.map(mt=>{
           const c=mt.clone();
-          c.emissive=new THREE.Color(0xe6f3ff);
+          c.emissive=new THREE.Color(0xdceeff);
           c.emissiveIntensity=1.0;
           const toBodyHead=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
-          const hxPos=(cd.w*0.382).toFixed(3);
-          const hxLow=(cd.w*0.308).toFixed(3);
-          const hxHigh=(cd.w*0.232).toFixed(3);
-          const hyMain=(cd.h*0.490).toFixed(3);
-          const hyPos=(cd.h*0.480).toFixed(3);
+          const hxPos=(cd.w*0.365).toFixed(3);
+          const hxLow=(cd.w*0.305).toFixed(3);
+          const hxHigh=(cd.w*0.234).toFixed(3);
+          const hyMain=(cd.h*0.492).toFixed(3);
+          const hyPos=(cd.h*0.482).toFixed(3);
           const headMinZ=(cd.maxZ-0.36).toFixed(3);
 
-          c.customProgramCacheKey=()=>'r34_head_shader_v5';
+          c.customProgramCacheKey=()=>'r34_head_shader_v6';
           c.onBeforeCompile=s=>{
             s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nuniform mat4 uToBodyHead;');
             s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHeadPos=(uToBodyHead*vec4(position,1.0)).xyz;');
             s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nuniform float uLowPow;\nuniform float uHighPow;');
             s.fragmentShader=s.fragmentShader.replace(
               '#include <emissivemap_fragment>',
-              '#include <emissivemap_fragment>\nfloat headMask=0.0;\nif(vHeadPos.z>'+headMinZ+'){\n  float ax=abs(vHeadPos.x);\n  float dPos=length(vec2((ax-'+hxPos+')*1.2,(vHeadPos.y-'+hyPos+')*1.0));\n  float lampPos=smoothstep(0.028,0.007,dPos)*1.2;\n  vec2 dLowVec=abs(vec2(ax-'+hxLow+',vHeadPos.y-'+hyMain+'));\n  float dLowBox=max(dLowVec.x*0.75,dLowVec.y*1.2);\n  float lampLow=smoothstep(0.046,0.012,dLowBox)*1.5 + smoothstep(0.068,0.022,dLowBox)*0.25;\n  float dHigh=length(vec2((ax-'+hxHigh+')*0.95,(vHeadPos.y-'+hyMain+')*1.05));\n  float lampHigh=smoothstep(0.042,0.012,dHigh)*1.4 + smoothstep(0.062,0.020,dHigh)*0.22;\n  headMask=(lampPos+lampLow)*uLowPow + lampHigh*uHighPow;\n}\ntotalEmissiveRadiance *= headMask;'
+              '#include <emissivemap_fragment>\nfloat headMask=0.0;\nif(vHeadPos.z>'+headMinZ+'){\n  float ax=abs(vHeadPos.x);\n  float dPos=length(vec2((ax-'+hxPos+')*1.15,(vHeadPos.y-'+hyPos+')*1.0));\n  float lampPos=pow(smoothstep(0.026,0.003,dPos),1.6)*1.1 + smoothstep(0.036,0.012,dPos)*0.22;\n  vec2 dLowVec=abs(vec2(ax-'+hxLow+',vHeadPos.y-'+hyMain+'));\n  float dLowBox=max(dLowVec.x*0.78,dLowVec.y*1.25);\n  float dLowCore=length(vec2((ax-'+hxLow+')*0.95,(vHeadPos.y-'+hyMain+')*1.15));\n  float lampLow=pow(smoothstep(0.036,0.005,dLowCore),1.8)*1.5 + smoothstep(0.052,0.016,dLowBox)*0.38;\n  float dHigh=length(vec2((ax-'+hxHigh+')*0.95,(vHeadPos.y-'+hyMain+')*1.05));\n  float lampHigh=pow(smoothstep(0.034,0.005,dHigh),1.8)*1.45 + smoothstep(0.048,0.016,dHigh)*0.35;\n  float housingGlow=smoothstep(0.095,0.025,length(vec2((ax-'+hxLow+')*0.52,(vHeadPos.y-'+hyMain+')*1.1)))*0.12;\n  headMask=(lampPos+lampLow+housingGlow)*uLowPow + lampHigh*uHighPow;\n}\ntotalEmissiveRadiance *= headMask;'
             );
             s.uniforms.uToBodyHead={value:toBodyHead};
-            s.uniforms.uLowPow={value:4.5};
+            s.uniforms.uLowPow={value:3.6};
             s.uniforms.uHighPow={value:0.0};
             c.userData.uHead=s.uniforms;
           };
