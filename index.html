@@ -573,13 +573,17 @@ let lightMode=1;
 const syncLight=()=>{
   lightOn=(lightMode>0);
   spL.visible=spR.visible=lightOn;
+  headFlareGrp.visible=lightOn;
+  if(window._highStarSprites)window._highStarSprites.forEach(s=>s.visible=(lightMode===2));
   if(lightMode===1){
-    spL.intensity=spR.intensity=190;spL.distance=140;spR.distance=140;spL.angle=0.52;spR.angle=0.52;
-    spL.target.position.set(0.64,-0.3,28);spR.target.position.set(-0.64,-0.3,28);
+    spL.intensity=spR.intensity=65;spL.distance=130;spR.distance=130;spL.angle=0.48;spR.angle=0.48;
+    spL.position.set(0.56,0.68,2.25);spR.position.set(-0.56,0.68,2.25);
+    spL.target.position.set(0.56,0.05,36);spR.target.position.set(-0.56,0.05,36);
     lb.textContent='💡 LIGHT: LOW';
   }else if(lightMode===2){
-    spL.intensity=spR.intensity=420;spL.distance=260;spR.distance=260;spL.angle=0.68;spR.angle=0.68;
-    spL.target.position.set(0.64,0.4,55);spR.target.position.set(-0.64,0.4,55);
+    spL.intensity=spR.intensity=140;spR.distance=230;spR.distance=230;spL.angle=0.62;spR.angle=0.62;
+    spL.position.set(0.56,0.68,2.25);spR.position.set(-0.56,0.68,2.25);
+    spL.target.position.set(0.56,0.45,65);spR.target.position.set(-0.56,0.45,65);
     lb.textContent='🔦 LIGHT: HIGH';
   }else{
     lb.textContent='💡 LIGHT: OFF';
@@ -682,31 +686,31 @@ const _dbgRear=new Array();
         o.material=Array.isArray(o.material)?cloned:cloned[0];
       }
 
-      // 2. ヘッドライト（R34湾曲ボディ対応：1枚のレンズ面で3灯すべてをリアル発光・2重防止）
+      // 2. ヘッドライト（2枚目実車R34再現：縦縞マルチリフレクター＋色温度差＋シャープなバルブ芯）
       if(wb.max.z>cd.maxZ-0.95 && wb.max.y>cd.h*0.32 && wb.min.y<cd.h*0.66 && !/mirror|exhaust|plate|logo|emblem|tire|wheel|brake/.test(nm)){
         const cloned=mats.map(mt=>{
           const c=mt.clone();
           c.emissive=new THREE.Color(0xffffff);
           c.emissiveIntensity=1.0;
           const toBodyHead=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
-          const hxPos=(cd.w*0.368).toFixed(3);
-          const hxLow=(cd.w*0.302).toFixed(3);
-          const hxHigh=(cd.w*0.228).toFixed(3);
-          const hyPos=(cd.h*0.482).toFixed(3);
-          const hyLow=(cd.h*0.478).toFixed(3);
-          const hyHigh=(cd.h*0.470).toFixed(3);
+          const hxPos=(cd.w*0.366).toFixed(3);
+          const hxLow=(cd.w*0.304).toFixed(3);
+          const hxHigh=(cd.w*0.236).toFixed(3);
+          const hyPos=(cd.h*0.484).toFixed(3);
+          const hyLow=(cd.h*0.480).toFixed(3);
+          const hyHigh=(cd.h*0.474).toFixed(3);
 
-          c.customProgramCacheKey=()=>'r34_head_shader_v13';
+          c.customProgramCacheKey=()=>'r34_head_real_v14';
           c.onBeforeCompile=s=>{
             s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nvarying vec3 vHeadNorm;\nuniform mat4 uToBodyHead;');
             s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHeadPos=(uToBodyHead*vec4(position,1.0)).xyz;\nvHeadNorm=normalize(mat3(uToBodyHead)*normal);');
             s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nvarying vec3 vHeadNorm;\nuniform float uLowPow;\nuniform float uHighPow;');
             s.fragmentShader=s.fragmentShader.replace(
               '#include <emissivemap_fragment>',
-              '#include <emissivemap_fragment>\nvec3 headCol=vec3(0.0);\nfloat ax=abs(vHeadPos.x);\nfloat curveZ='+(cd.maxZ-0.02).toFixed(3)+' - pow(max(0.0,ax-'+(cd.w*0.22).toFixed(3)+'),1.6)*1.4;\nif(vHeadPos.z>curveZ-0.14 && vHeadPos.z<curveZ+0.04 && vHeadNorm.z>0.25){\n  vec2 pPos=vec2((ax-'+hxPos+')*1.05,vHeadPos.y-'+hyPos+');\n  float dPos=length(pPos);\n  float corePos=pow(smoothstep(0.022,0.003,dPos),1.6)*1.8;\n  float refPos=smoothstep(0.038,0.012,dPos)*0.75;\n  vec2 pLow=vec2(ax-'+hxLow+',vHeadPos.y-'+hyLow+');\n  float dLowCore=length(vec2(pLow.x*0.85,pLow.y*1.05));\n  vec2 qLow=abs(vec2(pLow.x*0.66,pLow.y*1.08))-vec2(0.020,0.018);\n  float dLowBox=length(max(qLow,0.0))+min(max(qLow.x,qLow.y),0.0)+0.020;\n  float coreLow=pow(smoothstep(0.034,0.004,dLowCore),1.7)*2.2;\n  float refLow=smoothstep(0.056,0.016,dLowBox)*0.95;\n  vec2 pHigh=vec2(ax-'+hxHigh+',vHeadPos.y-'+hyHigh+');\n  float dHighCore=length(vec2(pHigh.x*0.88,pHigh.y*1.02));\n  vec2 qHigh=abs(vec2(pHigh.x*0.76,pHigh.y*1.02))-vec2(0.022,0.020);\n  float dHighBox=length(max(qHigh,0.0))+min(max(qHigh.x,qHigh.y),0.0)+0.022;\n  float coreHigh=pow(smoothstep(0.030,0.004,dHighCore),1.7)*2.0;\n  float refHigh=smoothstep(0.052,0.015,dHighBox)*0.90;\n  float lowInt=(corePos+refPos+coreLow+refLow)*uLowPow;\n  float highInt=(coreHigh+refHigh)*uHighPow;\n  float tot=lowInt+highInt;\n  vec3 tint=mix(vec3(0.82,0.92,1.0),vec3(1.0,1.0,1.0),clamp(tot*0.3,0.0,1.0));\n  headCol=tint*tot;\n}\ntotalEmissiveRadiance = headCol;'
+              '#include <emissivemap_fragment>\nvec3 headCol=vec3(0.0);\nfloat ax=abs(vHeadPos.x);\nfloat curveZ='+(cd.maxZ-0.02).toFixed(3)+' - pow(max(0.0,ax-'+(cd.w*0.22).toFixed(3)+'),1.6)*1.4;\nif(vHeadPos.z>curveZ-0.14 && vHeadPos.z<curveZ+0.04 && vHeadNorm.z>0.25){\n  vec2 pPos=vec2((ax-'+hxPos+')*1.1,vHeadPos.y-'+hyPos+');\n  float dPos=length(pPos);\n  float flutePos=0.72+0.28*sin(pPos.x*420.0)*cos(pPos.y*420.0);\n  float corePos=pow(smoothstep(0.012,0.001,dPos),2.2)*2.6;\n  float refPos=smoothstep(0.026,0.008,dPos)*flutePos*0.65;\n  vec2 pLow=vec2(ax-'+hxLow+',vHeadPos.y-'+hyLow+');\n  float dLowCore=length(vec2((pLow.x+0.008)*0.9,pLow.y*1.1));\n  vec2 qLow=abs(vec2(pLow.x*0.68,pLow.y*1.18))-vec2(0.018,0.014);\n  float dLowBox=length(max(qLow,0.0))+min(max(qLow.x,qLow.y),0.0)+0.018;\n  float fluteLow=0.68+0.32*abs(sin(pLow.x*260.0))*(0.8+0.2*cos(pLow.y*180.0));\n  float coreLow=pow(smoothstep(0.024,0.002,dLowCore),2.4)*3.4;\n  float refLow=smoothstep(0.048,0.012,dLowBox)*fluteLow*0.88;\n  vec2 pHigh=vec2(ax-'+hxHigh+',vHeadPos.y-'+hyHigh+');\n  float dHighCore=length(vec2((pHigh.x-0.012)*1.0,pHigh.y*1.05));\n  vec2 qHigh=abs(vec2(pHigh.x*0.84,pHigh.y*1.12))-vec2(0.018,0.016);\n  float dHighBox=length(max(qHigh,0.0))+min(max(qHigh.x,qHigh.y),0.0)+0.018;\n  float fluteHigh=0.72+0.28*abs(sin(pHigh.x*220.0));\n  float coreHigh=pow(smoothstep(0.020,0.002,dHighCore),2.5)*3.8;\n  float refHigh=smoothstep(0.042,0.012,dHighBox)*fluteHigh*0.78;\n  vec3 colLow=((corePos+refPos)*vec3(0.88,0.94,1.0) + (coreLow+refLow)*vec3(0.74,0.88,1.0))*uLowPow;\n  vec3 colHigh=(coreHigh*vec3(1.0,0.99,0.96) + refHigh*vec3(0.92,0.95,1.0))*uHighPow;\n  headCol=colLow+colHigh;\n}\ntotalEmissiveRadiance = headCol;'
             );
             s.uniforms.uToBodyHead={value:toBodyHead};
-            s.uniforms.uLowPow={value:1.8};
+            s.uniforms.uLowPow={value:1.6};
             s.uniforms.uHighPow={value:0.0};
             c.userData.uHead=s.uniforms;
           };
@@ -723,6 +727,42 @@ const _dbgRear=new Array();
       if(!wb.isEmpty()){const wsz=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());if(Math.abs(wc.x)>cd.w*0.25&&wsz.y>0.3&&wsz.y<1.0)wNodes.push(o);}
     }
   });
+  // 2枚目実車再現：ヘッドライトの鋭い光の筋（スターバーストフレア）
+  headFlareGrp.clear();
+  const starTex=mkTex(128,128,(g,w,h)=>{
+    const cx=w/2,cy=h/2;
+    const grd=g.createRadialGradient(cx,cy,0,cx,cy,w/2);
+    grd.addColorStop(0,'rgba(255,255,255,0.95)');
+    grd.addColorStop(0.15,'rgba(210,235,255,0.45)');
+    grd.addColorStop(0.45,'rgba(160,205,255,0.12)');
+    grd.addColorStop(1,'rgba(120,180,255,0)');
+    g.fillStyle=grd;g.fillRect(0,0,w,h);
+    g.save();g.translate(cx,cy);
+    [0.42,-0.75,1.35].forEach((ang,idx)=>{
+      g.save();g.rotate(ang);
+      const len=idx===0?w*0.48:w*0.36;
+      const lg=g.createLinearGradient(-len,0,len,0);
+      lg.addColorStop(0,'rgba(255,255,255,0)');
+      lg.addColorStop(0.5,'rgba(235,246,255,0.85)');
+      lg.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle=lg;g.fillRect(-len,-1.2,len*2,2.4);
+      g.restore();
+    });
+    g.restore();
+  });
+  const starMat=new THREE.SpriteMaterial({map:starTex,color:0xeef7ff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+  window._highStarSprites=[];
+  [-1,1].forEach(side=>{
+    const spLow=new THREE.Sprite(starMat);
+    spLow.position.set(side*cd.w*0.304,cd.h*0.480,cd.maxZ-0.02);
+    spLow.scale.set(0.46,0.46,1);
+    const spHigh=new THREE.Sprite(starMat);
+    spHigh.position.set(side*cd.w*0.248,cd.h*0.474,cd.maxZ-0.01);
+    spHigh.scale.set(0.54,0.54,1);
+    window._highStarSprites.push(spHigh);
+    headFlareGrp.add(spLow,spHigh);
+  });
+  headFlareGrp.visible=true;
   wNodes.filter(o=>!wNodes.some(p=>p!==o&&p.getObjectById(o.id))).forEach(w=>{
     const wc=new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()),p=w.parent;if(!p)return;
     const lc=p.worldToLocal(wc.clone()),sp=new THREE.Group();sp.position.copy(lc);p.add(sp);
