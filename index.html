@@ -670,6 +670,18 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
   window._headMats=headMats;
 const _dbgRear=new Array();
   m.traverse(o=>{
+    if(o.isMesh&&o.material){
+      const nmGlass=(o.name+' '+(o.material.name||'')).toLowerCase();
+      if(/glass|window|windshield|windscreen/.test(nmGlass)){
+        const gmats=Array.isArray(o.material)?o.material:[o.material];
+        window._winMats=(window._winMats||[]);
+        gmats.forEach(gm=>{
+          gm.transparent=true;
+          gm.userData.origOp=(gm.opacity!==undefined&&gm.opacity<1)?gm.opacity:0.45;
+          window._winMats.push(gm);
+        });
+      }
+    }
     if(o.isMesh&&o.material&&o.material.roughness!==undefined){
       o.material.roughness=Math.min(o.material.roughness,0.28);
     }
@@ -949,11 +961,12 @@ const clk=new THREE.Clock();
     const p=car.position.clone().add(new THREE.Vector3(0,cd.h*0.74,cd.maxZ*0.52).applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);camera.lookAt(p.x+Math.sin(lookAng)*28,p.y-0.5-lookPit*18,p.z+Math.cos(lookAng)*28);
   }else{
-    const offset=new THREE.Vector3(-cd.w*0.155,cd.h*0.80,-0.24);
+    const offset=new THREE.Vector3(-cd.w*0.195,cd.h*0.80,-0.24);
     const p=car.position.clone().add(offset.applyAxisAngle(new THREE.Vector3(0,1,0),hd));
     camera.position.copy(p);
     camera.lookAt(p.x+Math.sin(lookAng)*28,p.y-0.8-lookPit*18,p.z+Math.cos(lookAng)*28);
   }
+  if(window._winMats)window._winMats.forEach(gm=>{gm.opacity=(vm===2)?0.08:gm.userData.origOp;});
   spd.textContent=Math.abs(Math.round(v*3.6))+' km/h';
   camera.updateMatrixWorld();
   tilesRenderer.update();
