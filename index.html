@@ -955,21 +955,27 @@ const clk=new THREE.Clock();
   inp.steer=-wheelAng/7.85;
   wheelSvg.style.transform=`rotate(${wheelAng}rad)`;
 
-  if(inp.g>0.02){
+  if(shiftMode==='P'){
+    v=THREE.MathUtils.lerp(v,0,Math.min(1,16*dt));
+    if(Math.abs(v)<0.15)v=0;
+  }else if(inp.b>0.02){
+    if(Math.abs(v)>0.2)v-=Math.sign(v)*Math.min(Math.abs(v),19.5*inp.b*dt);
+    else v=0;
+  }else if(inp.g>0.02 && shiftMode==='D'){
     let turbo=1.08;
     if(kmh<35)turbo=0.76;
     else if(kmh>155)turbo=0.62;
     else if(kmh>115)turbo=0.85;
     const drag=0.0017*v*Math.abs(v);
-    v=v+(8.6*turbo*inp.g-drag)*dt;
-  }else if(inp.b>0.02){
-    if(v>0.4)v=Math.max(0,v-19.5*inp.b*dt);
-    else v=Math.max(-7.5,v-5.5*inp.b*dt);
+    v=Math.max(0,v)+(8.6*turbo*inp.g-drag)*dt;
+  }else if(inp.g>0.02 && shiftMode==='R'){
+    const drag=0.002*v*Math.abs(v);
+    v=Math.min(0,v)-(6.8*inp.g+drag)*dt;
   }else{
     const rollRes=(0.55+0.0018*v*v)*Math.sign(v);
     v=Math.abs(v)<0.08?0:v-rollRes*dt;
   }
-  v=THREE.MathUtils.clamp(v,-7.5,51.5);
+  v=THREE.MathUtils.clamp(v,-11.5,51.5);
 
   const spdRatio=THREE.MathUtils.clamp(kmh/150,0,1);
   const maxSteer=THREE.MathUtils.lerp(0.34,0.065,Math.pow(spdRatio,0.75));
