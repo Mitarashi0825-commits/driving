@@ -1091,14 +1091,15 @@ const clk=new THREE.Clock();
     let curRpm=tachoWrap._rpm||900;
     if(gear===-2||gear===0){
       if(targetRpm>curRpm){
-        const boostSpd=curRpm>3400?7.5:4.4;
-        curRpm=THREE.MathUtils.lerp(curRpm,targetRpm,Math.min(1,boostSpd*dt));
+        const upRate=curRpm>3400?7600:4600;
+        curRpm=Math.min(targetRpm,curRpm+upRate*dt);
       }else{
-        const dropSpd=curRpm>5000?2.3:curRpm>2400?1.35:0.75;
-        curRpm=THREE.MathUtils.lerp(curRpm,targetRpm,Math.min(1,dropSpd*dt));
+        const downRate=curRpm>5500?3200:curRpm>2800?2100:curRpm>1500?1150:550;
+        curRpm=Math.max(targetRpm,curRpm-downRate*dt);
       }
       if(curRpm>8250 && inp.g>0.9)curRpm-=Math.abs(Math.sin(elap*45))*220;
-      curRpm=THREE.MathUtils.lerp(curRpm,targetRpm,Math.min(1,18*dt));
+    }else{
+      curRpm=THREE.MathUtils.lerp(curRpm,targetRpm,Math.min(1,16*dt));
     }
     tachoWrap._rpm=curRpm;
     const rpm=Math.round(THREE.MathUtils.clamp(curRpm,850,8600));
