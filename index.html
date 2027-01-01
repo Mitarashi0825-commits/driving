@@ -865,11 +865,11 @@ const clk=new THREE.Clock();
   const kmh=Math.abs(v*3.6);
   if(wheelTouchId===null){
     let retRate=0;
-    if(v>0.3){
-      const spdFactor=THREE.MathUtils.clamp((kmh-2)/75,0,1);
-      retRate=0.25+Math.pow(spdFactor,1.25)*7.5;
-    }else if(v<-0.3){
-      retRate=0.35;
+    if(v>1.2){
+      const spdFactor=THREE.MathUtils.clamp((kmh-4)/110,0,1);
+      retRate=0.12+Math.pow(spdFactor,1.4)*2.4;
+    }else if(v<-1.2){
+      retRate=0.15;
     }
     if(retRate>0){
       wheelAng=THREE.MathUtils.lerp(wheelAng,0,Math.min(1,retRate*dt));
