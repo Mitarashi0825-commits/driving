@@ -615,18 +615,7 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
   cd={w:fb.max.x-fb.min.x,h:fb.max.y-fb.min.y,maxZ:fb.max.z,minZ:fb.min.z};
   tGrp.visible=false;
 
-  // 4枚目写真風：ヘッドライト枠内に収まるHIDプロジェクターの芯
-  headFlareGrp.clear();
-  const hy=cd.h*0.485, hz=cd.maxZ-0.16;
-  [cd.w*0.335, -cd.w*0.335].forEach(hx=>{
-    const spMain=new THREE.Sprite(headFlareMat);
-    spMain.position.set(hx,hy,hz);
-    spMain.scale.set(0.32,0.24,1);
-    const spSub=new THREE.Sprite(headFlareMat);
-    spSub.position.set(hx*0.76,hy-0.01,hz+0.03);
-    spSub.scale.set(0.22,0.18,1);
-    headFlareGrp.add(spMain,spSub);
-  });
+
   bLt.intensity=0;
 
   // 丸目4灯リング発光メッシュ（元の赤レンズのディテールを透かしながらリングだけがくっきり光る）
