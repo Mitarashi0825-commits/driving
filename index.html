@@ -821,6 +821,26 @@ const _dbgRear=new Array();
       if(!wb.isEmpty()){const wsz=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());if(Math.abs(wc.x)>cd.w*0.25&&wsz.y>0.3&&wsz.y<1.0)wNodes.push(o);}
     }
   });
+  // R34日本仕様：リアバンパー左側（ナンバー横）バックランプの実体発光ユニット
+  const revGrp=new THREE.Group();revGrp.visible=false;body.add(revGrp);
+  window._revLampGrp=revGrp;
+  const revTex=mkTex(128,64,(g,w,h)=>{
+    const grd=g.createRadialGradient(w*0.5,h*0.5,2,w*0.5,h*0.5,w*0.48);
+    grd.addColorStop(0,'rgba(255,252,240,1.0)');
+    grd.addColorStop(0.28,'rgba(255,240,200,0.88)');
+    grd.addColorStop(0.65,'rgba(255,220,165,0.32)');
+    grd.addColorStop(1,'rgba(255,200,140,0)');
+    g.fillStyle=grd;g.fillRect(0,0,w,h);
+  });
+  const revBoxMat=new THREE.MeshBasicMaterial({color:0xfff6dc,transparent:true,opacity:0.92,toneMapped:false});
+  const revBox=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.095,cd.h*0.036),revBoxMat);
+  revBox.position.set(cd.w*0.184,cd.h*0.335,cd.minZ+0.02);
+  revBox.rotation.y=Math.PI;
+  const revSpMat=new THREE.SpriteMaterial({map:revTex,color:0xfff0cc,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+  const revSp=new THREE.Sprite(revSpMat);
+  revSp.position.set(cd.w*0.184,cd.h*0.335,cd.minZ-0.01);
+  revSp.scale.set(0.34,0.18,1);
+  revGrp.add(revBox,revSp);
   // 2枚目実車再現：繊細な光の筋＋ヘッドライト表面への密着配置
   headFlareGrp.clear();
   const starTex=mkTex(128,128,(g,w,h)=>{
@@ -1027,6 +1047,7 @@ const clk=new THREE.Clock();
       if(mt.userData.uTail.uRevPow)mt.userData.uTail.uRevPow.value=(shiftMode==='R')?3.2:0.0;
     }
   });
+  if(window._revLampGrp)window._revLampGrp.visible=(shiftMode==='R');
   if(window._headMats)window._headMats.forEach(mt=>{
     mt.emissiveIntensity=1.0;
     if(mt.userData.uHead){
