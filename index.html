@@ -682,7 +682,7 @@ const _dbgRear=new Array();
         o.material=Array.isArray(o.material)?cloned:cloned[0];
       }
 
-      // 2. ヘッドライト（実車R34再現：極小HIDバルブ芯＋マルチリフレクター反射筋＋インナー引き締め）
+      // 2. ヘッドライト（実車R34再現：高さ微調整＋丸みを帯びた四角いロービーム）
       if(wb.max.z>cd.maxZ-0.95 && wb.max.y>cd.h*0.32 && wb.min.y<cd.h*0.66 && !/mirror|exhaust|plate|logo|emblem|tire|wheel|brake/.test(nm)){
         const cloned=mats.map(mt=>{
           const c=mt.clone();
@@ -692,18 +692,18 @@ const _dbgRear=new Array();
           const hxPos=(cd.w*0.365).toFixed(3);
           const hxLow=(cd.w*0.304).toFixed(3);
           const hxHigh=(cd.w*0.232).toFixed(3);
-          const hyMain=(cd.h*0.492).toFixed(3);
+          const hyMain=(cd.h*0.478).toFixed(3);
           const hyPos=(cd.h*0.480).toFixed(3);
           const headMinZ=(cd.maxZ-0.36).toFixed(3);
 
-          c.customProgramCacheKey=()=>'r34_head_shader_v7';
+          c.customProgramCacheKey=()=>'r34_head_shader_v8';
           c.onBeforeCompile=s=>{
             s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nuniform mat4 uToBodyHead;');
             s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHeadPos=(uToBodyHead*vec4(position,1.0)).xyz;');
             s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nuniform float uLowPow;\nuniform float uHighPow;');
             s.fragmentShader=s.fragmentShader.replace(
               '#include <emissivemap_fragment>',
-              '#include <emissivemap_fragment>\nvec3 headCol=vec3(0.0);\nif(vHeadPos.z>'+headMinZ+'){\n  float ax=abs(vHeadPos.x);\n  vec2 pPos=vec2((ax-'+hxPos+')*1.15,vHeadPos.y-'+hyPos+');\n  float dPos=length(pPos);\n  float angPos=atan(pPos.y,pPos.x);\n  float cutPos=0.82+0.18*cos(angPos*12.0);\n  float corePos=pow(smoothstep(0.015,0.002,dPos),2.0)*2.4;\n  float refPos=smoothstep(0.028,0.010,dPos)*cutPos*0.42;\n  vec2 pLow=vec2(ax-'+hxLow+',vHeadPos.y-'+hyMain+');\n  float dLowCore=length(vec2(pLow.x*0.95,pLow.y*1.15));\n  float dLowBox=max(abs(pLow.x)*0.76,abs(pLow.y)*1.28);\n  float angLow=atan(pLow.y,pLow.x);\n  float cutLow=0.72+0.28*cos(angLow*10.0)*sin(dLowCore*140.0);\n  float coreLow=pow(smoothstep(0.022,0.003,dLowCore),2.2)*2.8;\n  float refLow=smoothstep(0.044,0.012,dLowBox)*cutLow*0.58;\n  float bezelLow=smoothstep(0.005,0.001,abs(dLowBox-0.041))*0.35;\n  vec2 pHigh=vec2(ax-'+hxHigh+',vHeadPos.y-'+hyMain+');\n  float dHigh=length(vec2(pHigh.x*0.95,pHigh.y*1.05));\n  float angHigh=atan(pHigh.y,pHigh.x);\n  float cutHigh=0.75+0.25*cos(angHigh*10.0);\n  float coreHigh=pow(smoothstep(0.020,0.003,dHigh),2.2)*2.6;\n  float refHigh=smoothstep(0.039,0.012,dHigh)*cutHigh*0.52;\n  float lowInt=(corePos+refPos+coreLow+refLow+bezelLow)*uLowPow;\n  float highInt=(coreHigh+refHigh)*uHighPow;\n  float tot=lowInt+highInt;\n  vec3 tint=mix(vec3(0.76,0.89,1.0),vec3(1.0,1.0,1.0),clamp(tot*0.25,0.0,1.0));\n  headCol=tint*tot;\n}\ntotalEmissiveRadiance *= headCol;'
+              '#include <emissivemap_fragment>\nvec3 headCol=vec3(0.0);\nif(vHeadPos.z>'+headMinZ+'){\n  float ax=abs(vHeadPos.x);\n  vec2 pPos=vec2((ax-'+hxPos+')*1.15,vHeadPos.y-'+hyPos+');\n  float dPos=length(pPos);\n  float angPos=atan(pPos.y,pPos.x);\n  float cutPos=0.82+0.18*cos(angPos*12.0);\n  float corePos=pow(smoothstep(0.015,0.002,dPos),2.0)*2.4;\n  float refPos=smoothstep(0.028,0.010,dPos)*cutPos*0.42;\n  vec2 pLow=vec2(ax-'+hxLow+',vHeadPos.y-'+hyMain+');\n  float dLowCore=length(vec2(pLow.x*0.95,pLow.y*1.15));\n  vec2 qLow=abs(vec2(pLow.x*0.78,pLow.y*1.25))-vec2(0.016,0.016);\n  float dLowBox=length(max(qLow,0.0))+min(max(qLow.x,qLow.y),0.0)+0.016;\n  float angLow=atan(pLow.y,pLow.x);\n  float cutLow=0.72+0.28*cos(angLow*10.0)*sin(dLowCore*140.0);\n  float coreLow=pow(smoothstep(0.022,0.003,dLowCore),2.2)*2.8;\n  float refLow=smoothstep(0.044,0.012,dLowBox)*cutLow*0.58;\n  float bezelLow=smoothstep(0.005,0.001,abs(dLowBox-0.041))*0.35;\n  vec2 pHigh=vec2(ax-'+hxHigh+',vHeadPos.y-'+hyMain+');\n  float dHigh=length(vec2(pHigh.x*0.95,pHigh.y*1.05));\n  float angHigh=atan(pHigh.y,pHigh.x);\n  float cutHigh=0.75+0.25*cos(angHigh*10.0);\n  float coreHigh=pow(smoothstep(0.020,0.003,dHigh),2.2)*2.6;\n  float refHigh=smoothstep(0.039,0.012,dHigh)*cutHigh*0.52;\n  float lowInt=(corePos+refPos+coreLow+refLow+bezelLow)*uLowPow;\n  float highInt=(coreHigh+refHigh)*uHighPow;\n  float tot=lowInt+highInt;\n  vec3 tint=mix(vec3(0.76,0.89,1.0),vec3(1.0,1.0,1.0),clamp(tot*0.25,0.0,1.0));\n  headCol=tint*tot;\n}\ntotalEmissiveRadiance *= headCol;'
             );
             s.uniforms.uToBodyHead={value:toBodyHead};
             s.uniforms.uLowPow={value:2.6};
