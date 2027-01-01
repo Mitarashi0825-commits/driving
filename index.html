@@ -727,25 +727,25 @@ const _dbgRear=new Array();
       if(!wb.isEmpty()){const wsz=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());if(Math.abs(wc.x)>cd.w*0.25&&wsz.y>0.3&&wsz.y<1.0)wNodes.push(o);}
     }
   });
-  // 2枚目実車再現：ヘッドライトの鋭い光の筋（スターバーストフレア）
+  // 2枚目実車再現：繊細な光の筋＋ヘッドライト表面への密着配置
   headFlareGrp.clear();
   const starTex=mkTex(128,128,(g,w,h)=>{
     const cx=w/2,cy=h/2;
     const grd=g.createRadialGradient(cx,cy,0,cx,cy,w/2);
-    grd.addColorStop(0,'rgba(255,255,255,0.95)');
-    grd.addColorStop(0.15,'rgba(210,235,255,0.45)');
-    grd.addColorStop(0.45,'rgba(160,205,255,0.12)');
+    grd.addColorStop(0,'rgba(255,255,255,0.65)');
+    grd.addColorStop(0.18,'rgba(210,235,255,0.22)');
+    grd.addColorStop(0.5,'rgba(160,205,255,0.05)');
     grd.addColorStop(1,'rgba(120,180,255,0)');
     g.fillStyle=grd;g.fillRect(0,0,w,h);
     g.save();g.translate(cx,cy);
-    [0.42,-0.75,1.35].forEach((ang,idx)=>{
+    [0.42,-0.75].forEach((ang,idx)=>{
       g.save();g.rotate(ang);
-      const len=idx===0?w*0.48:w*0.36;
+      const len=idx===0?w*0.44:w*0.32;
       const lg=g.createLinearGradient(-len,0,len,0);
       lg.addColorStop(0,'rgba(255,255,255,0)');
-      lg.addColorStop(0.5,'rgba(235,246,255,0.85)');
+      lg.addColorStop(0.5,'rgba(235,246,255,0.45)');
       lg.addColorStop(1,'rgba(255,255,255,0)');
-      g.fillStyle=lg;g.fillRect(-len,-1.2,len*2,2.4);
+      g.fillStyle=lg;g.fillRect(-len,-0.7,len*2,1.4);
       g.restore();
     });
     g.restore();
@@ -754,11 +754,11 @@ const _dbgRear=new Array();
   window._highStarSprites=[];
   [-1,1].forEach(side=>{
     const spLow=new THREE.Sprite(starMat);
-    spLow.position.set(side*cd.w*0.304,cd.h*0.480,cd.maxZ-0.02);
-    spLow.scale.set(0.46,0.46,1);
+    spLow.position.set(side*cd.w*0.304,cd.h*0.480,cd.maxZ-0.14);
+    spLow.scale.set(0.24,0.24,1);
     const spHigh=new THREE.Sprite(starMat);
-    spHigh.position.set(side*cd.w*0.248,cd.h*0.474,cd.maxZ-0.01);
-    spHigh.scale.set(0.54,0.54,1);
+    spHigh.position.set(side*cd.w*0.238,cd.h*0.474,cd.maxZ-0.10);
+    spHigh.scale.set(0.28,0.28,1);
     window._highStarSprites.push(spHigh);
     headFlareGrp.add(spLow,spHigh);
   });
