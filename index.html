@@ -649,66 +649,60 @@ const _dbgRear=new Array();
       const wb=new THREE.Box3().setFromObject(o);
       const wc=wb.getCenter(new THREE.Vector3());
       const wsz=wb.getSize(new THREE.Vector3());
-      const nm=(o.name+' '+(o.material.name||'')).toLowerCase();
-if(wc.z<cd.minZ+0.95 && wc.y>cd.h*0.45) _dbgRear.push(o.name+':'+wc.x.toFixed(2)+','+wc.y.toFixed(2)+','+wc.z.toFixed(2));
-      // 1. テールランプ（左右一体メッシュ・個別メッシュの両方に対応し、4灯のリング部分だけを光らせる）
-    const isHiCenter=(Math.abs(wc.x)<cd.w*0.12 && wc.y>cd.h*0.70);
-    const isRearLamp=(!isHiCenter && wc.z<cd.minZ+0.55 && wc.y>cd.h*0.50 && wc.y<cd.h*0.73 && wb.max.y<cd.h*0.76 && wsz.y<cd.h*0.24);
-    const isTailName=(!isHiCenter && /tail|brake|stop|rear_light|rearlight|lamp_r|light_r/.test(nm));
+      const mats=Array.isArray(o.material)?o.material:[o.material];
+      const matNames=mats.map(mt=>mt.name||'').join(' ');
+      const nm=(o.name+' '+matNames).toLowerCase();
 
-    if((isRearLamp || isTailName) && !/wing|spoiler|mirror|exhaust|plate|logo|emblem/.test(nm)){
-      o.material=o.material.clone();
-      if(o.material.color)o.material.color.setHex(0xb91c1c);
-      o.material.emissive=new THREE.Color(0xff1414);
-      o.material.emissiveIntensity=1.5;
+      // 1. リア側の全対象メッシュ（テール4灯リング＋ハイマウントを正確な車体座標でピンポイント発光）
+      if(wb.min.z<cd.minZ+0.95 && wb.max.y>cd.h*0.50 && !/mirror|exhaust|plate|logo|emblem/.test(nm)){
+        const cloned=mats.map(mt=>{
+          const c=mt.clone();
+          // テールレンズ付近のメッシュのみ純正レッドの質感を保つ
+          if(wc.z<cd.minZ+0.55 && wc.y>cd.h*0.52 && wc.y<cd.h*0.72 && Math.abs(wc.x)>cd.w*0.14 && c.color){
+            c.color.setHex(0xb91c1c);
+          }
+          c.emissive=new THREE.Color(0xff1414);
+          c.emissiveIntensity=1.5;
 
-      const toBody=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
-      const cxOut=(cd.w*0.338).toFixed(3),cxIn=(cd.w*0.218).toFixed(3),cy=(cd.h*0.628).toFixed(3);
-      const rOut=(cd.w*0.046).toFixed(3),rIn=(cd.w*0.036).toFixed(3);
-        o.material.customProgramCacheKey=()=>'r34_tail_ring';
-        o.material.onBeforeCompile=s=>{
-          s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
-          s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
-          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;');
-          s.fragmentShader=s.fragmentShader.replace(
-            '#include <emissivemap_fragment>',
-            '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=smoothstep(0.017,0.004,min(d1,d2));\ntotalEmissiveRadiance*=ring;'
-          );
-          s.uniforms.uToBody={value:toBody};
-        };
-        tailMats.push(o.material);
+          const toBody=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
+          const cxOut=(cd.w*0.338).toFixed(3),cxIn=(cd.w*0.218).toFixed(3),cy=(cd.h*0.628).toFixed(3);
+          const rOut=(cd.w*0.044).toFixed(3),rIn=(cd.w*0.032).toFixed(3);
+          const tailMaxZ=(cd.minZ+0.42).toFixed(3);
+          const hiX=(cd.w*0.080).toFixed(3);
+          const yT1=(cd.h*0.715).toFixed(3),yT2=(cd.h*0.755).toFixed(3),zT=(cd.minZ+0.15).toFixed(3);
+          const yR1=(cd.h*0.895).toFixed(3),yR2=(cd.h*0.950).toFixed(3),zR1=(cd.minZ+0.45).toFixed(3),zR2=(cd.minZ+0.85).toFixed(3);
+
+          c.customProgramCacheKey=()=>'r34_rear_all_v3';
+          c.onBeforeCompile=s=>{
+            s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
+            s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
+            s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform float uTailPow;\nuniform float uHiPow;');
+            s.fragmentShader=s.fragmentShader.replace(
+              '#include <emissivemap_fragment>',
+              '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep(0.018,0.005,min(d1,d2)):0.0;\nbool inTrunkHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yT1+' && vLocalBodyPos.y<'+yT2+' && vLocalBodyPos.z<'+zT+');\nbool inRoofHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yR1+' && vLocalBodyPos.y<'+yR2+' && vLocalBodyPos.z>'+zR1+' && vLocalBodyPos.z<'+zR2+');\nfloat hi=(inTrunkHi||inRoofHi)?1.0:0.0;\ntotalEmissiveRadiance*=(ring*uTailPow + hi*uHiPow);'
+            );
+            s.uniforms.uToBody={value:toBody};
+            s.uniforms.uTailPow={value:1.0};
+            s.uniforms.uHiPow={value:0.0};
+            c.userData.uTail=s.uniforms;
+          };
+          tailMats.push(c);
+          window._rearMats=(window._rearMats||new Array());window._rearMats.push(c);
+          return c;
+        });
+        o.material=Array.isArray(o.material)?cloned:cloned[0];
       }
 
-      // 2. ハイマウントランプ（リア中央のハイマウント位置を含むメッシュから、横長の細長いランプ部分だけをピンポイント発光）
-      else if(wc.z<cd.minZ+0.95 && wb.max.y>cd.h*0.72 && wb.min.y<cd.h*0.96 && wb.min.x<-0.02 && wb.max.x>0.02 && !/tire|wheel/.test(nm)){
-        const hiMat=o.material.clone();
-        hiMat.emissive=new THREE.Color(0xff1414);
-        hiMat.emissiveIntensity=0;
-        const toBodyHi=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
-        const hiX=(cd.w*0.075).toFixed(3);
-        const yT1=(cd.h*0.725).toFixed(3),yT2=(cd.h*0.752).toFixed(3),zT=(cd.minZ+0.12).toFixed(3);
-        const yR1=(cd.h*0.900).toFixed(3),yR2=(cd.h*0.945).toFixed(3),zR1=(cd.minZ+0.48).toFixed(3),zR2=(cd.minZ+0.82).toFixed(3);
-        hiMat.customProgramCacheKey=()=>'r34_hi_mount';
-        hiMat.onBeforeCompile=s=>{
-          s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHiPos;\nuniform mat4 uToBodyHi;');
-          s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHiPos=(uToBodyHi*vec4(position,1.0)).xyz;');
-          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vHiPos;');
-          s.fragmentShader=s.fragmentShader.replace(
-            '#include <emissivemap_fragment>',
-            '#include <emissivemap_fragment>\nbool inTrunkHi=(abs(vHiPos.x)<'+hiX+' && vHiPos.y>'+yT1+' && vHiPos.y<'+yT2+' && vHiPos.z<'+zT+');\nbool inRoofHi=(abs(vHiPos.x)<'+hiX+' && vHiPos.y>'+yR1+' && vHiPos.y<'+yR2+' && vHiPos.z>'+zR1+' && vHiPos.z<'+zR2+');\ntotalEmissiveRadiance*=(inTrunkHi||inRoofHi)?1.0:0.0;'
-          );
-          s.uniforms.uToBodyHi={value:toBodyHi};
-        };
-        o.material=hiMat;
-        window._hiMats=(window._hiMats||[]);window._hiMats.push(hiMat);
-      }
-
-      // 3. ヘッドライト（今の完璧な状態を維持）
+      // 2. ヘッドライト（今の完璧な状態を維持）
       if(wc.z>cd.maxZ-0.75&&wc.y>cd.h*0.36&&wc.y<cd.h*0.62&&wsz.x>cd.w*0.48&&wsz.y<cd.h*0.26){
-        o.material=o.material.clone();
-        o.material.emissive=new THREE.Color(0xe0f2fe);
-        o.material.emissiveIntensity=lightOn?5.8:0.0;
-        headMats.push(o.material);
+        const cloned=mats.map(mt=>{
+          const c=mt.clone();
+          c.emissive=new THREE.Color(0xe0f2fe);
+          c.emissiveIntensity=lightOn?5.8:0.0;
+          headMats.push(c);
+          return c;
+        });
+        o.material=Array.isArray(o.material)?cloned:cloned[0];
       }
     }
     const n=o.name.toLowerCase();
@@ -811,8 +805,13 @@ const clk=new THREE.Clock();
   
   carLight.intensity=lightOn?0.6:0.0;
 
-  tailMats.forEach(mt=>mt.emissiveIntensity=inp.b?4.2:lightOn?1.4:0.0);
-  if(window._hiMats)window._hiMats.forEach(mt=>mt.emissiveIntensity=inp.b?4.5:0.0);
+  tailMats.forEach(mt=>mt.emissiveIntensity=1.0);
+  if(window._rearMats)window._rearMats.forEach(mt=>{
+    if(mt.userData.uTail){
+      mt.userData.uTail.uTailPow.value=inp.b?4.2:lightOn?1.4:0.0;
+      mt.userData.uTail.uHiPow.value=inp.b?4.5:0.0;
+    }
+  });
   if(window._headMats)window._headMats.forEach(mt=>mt.emissiveIntensity=lightOn?5.8:0.0);
   const lookAng=hd+(window._camYaw||0),lookPit=window._camPit||0;
   if(vm===0){
