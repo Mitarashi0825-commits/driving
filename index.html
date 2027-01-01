@@ -61,9 +61,11 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   #tachoWrap{bottom:8px;width:254px}
   #gtSpd{font-size:27px}#gtGear{font-size:30px}#gtRpm{font-size:11px}
 }
-#shiftWrap{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:172px;width:48px;height:192px;background:rgba(10,12,18,.48);border:1.5px solid rgba(255,255,255,.32);border-radius:24px;display:none;flex-direction:column;justify-content:space-between;align-items:center;padding:5px 0;z-index:22;touch-action:none;backdrop-filter:blur(4px)}
-.shPos{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:rgba(15,18,26,.55);color:rgba(255,255,255,.65);font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:all .15s}
-.shPos.act{color:#ffffff;border-color:#ffffff;background:rgba(255,255,255,.18);text-shadow:0 0 6px rgba(255,255,255,.8)}
+#shiftWrap{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:172px;width:48px;height:192px;background:rgba(10,12,18,0);border:1.5px solid rgba(255,255,255,0);border-radius:24px;display:none;flex-direction:column;justify-content:space-between;align-items:center;padding:5px 0;z-index:22;touch-action:none;transition:background .18s,border-color .18s}
+#shiftWrap.open{background:rgba(10,12,18,.52);border-color:rgba(255,255,255,.35);backdrop-filter:blur(4px)}
+.shPos{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:rgba(15,18,26,.55);color:rgba(255,255,255,.65);font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .18s,transform .15s,color .15s}
+#shiftWrap.open .shPos,.shPos.act{opacity:1}
+.shPos.act{color:#ffffff;border-color:#ffffff;background:rgba(255,255,255,.22);text-shadow:0 0 6px rgba(255,255,255,.85)}
 #shKnob{position:absolute;left:3px;top:3px;width:42px;height:42px;border-radius:50%;border:2.5px solid #ffffff;box-shadow:0 0 10px rgba(255,255,255,.65),inset 0 0 0 2px rgba(0,0,0,.5);pointer-events:none;transition:transform .16s cubic-bezier(.2,.8,.3,1)}
 @media (orientation:landscape) and (max-height:500px){
   #shiftWrap{bottom:136px;width:42px;height:164px;border-radius:21px;padding:4px 0}
@@ -173,7 +175,7 @@ const carLight=new THREE.PointLight(0xdbeafe,3.2,8);carLight.position.set(0,2.6,
 const wheels=[],fronts=[],bldgPolys=[],beacons=[],sigList=[],lampSprites=[];
 let steerWheel=null,lightOn=true,vm=0,timeMode=0,v=0,hd=0,stA=0,gameStarted=false;
 
-startBtn.onclick=()=>{gameStarted=true;titleScreen.style.opacity='0';setTimeout(()=>{titleScreen.style.display='none';},400);document.getElementById('hud').style.display='block';document.getElementById('topUi').style.display='flex';document.getElementById('ctrlUi').style.display='flex';document.getElementById('shiftWrap').style.display='flex';};
+startBtn.onclick=()=>{gameStarted=true;titleScreen.style.opacity='0';setTimeout(()=>{titleScreen.style.display='none';},400);document.getElementById('hud').style.display='block';document.getElementById('topUi').style.display='flex';document.getElementById('ctrlUi').style.display='flex';document.getElementById('shiftWrap').style.display='flex';setShift('D');};
 
 function mkTex(w,h,fn,rx=1,ry=1){
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);
@@ -895,11 +897,13 @@ const shiftWrap=document.getElementById('shiftWrap'),shKnob=document.getElementB
 const setShift=(m)=>{
   shiftMode=m;
   const idx=shiftModes.indexOf(m);
-  const step=(shiftWrap.clientHeight-shKnob.offsetHeight-6)/3;
+  const h=shiftWrap.clientHeight||192;
+  const kh=shKnob.offsetHeight||42;
+  const step=(h-kh-6)/3;
   shKnob.style.transform=`translateY(${idx*step}px)`;
   shItems.forEach(el=>el.classList.toggle('act',el.dataset.s===m));
 };
-setTimeout(()=>setShift('D'),50);
+requestAnimationFrame(()=>setShift('D'));
 window.addEventListener('resize',()=>setShift(shiftMode));
 let shTouchId=null;
 const handleShiftTouch=t=>{
@@ -907,9 +911,9 @@ const handleShiftTouch=t=>{
   const ratio=THREE.MathUtils.clamp((t.clientY-r.top)/r.height,0,0.999);
   setShift(shiftModes[Math.floor(ratio*4)]);
 };
-shiftWrap.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(shTouchId===null){shTouchId=e.changedTouches[0].identifier;handleShiftTouch(e.changedTouches[0]);}},{passive:false});
+shiftWrap.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(shTouchId===null){shTouchId=e.changedTouches[0].identifier;shiftWrap.classList.add('open');handleShiftTouch(e.changedTouches[0]);}},{passive:false});
 shiftWrap.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===shTouchId)handleShiftTouch(t);},{passive:false});
-const endShift=e=>{for(const t of e.changedTouches)if(t.identifier===shTouchId)shTouchId=null;};
+const endShift=e=>{for(const t of e.changedTouches)if(t.identifier===shTouchId){shTouchId=null;shiftWrap.classList.remove('open');}};
 shiftWrap.addEventListener('touchend',endShift);shiftWrap.addEventListener('touchcancel',endShift);
 const clk=new THREE.Clock();
 (function loop(){
