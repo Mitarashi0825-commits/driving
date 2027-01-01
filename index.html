@@ -834,11 +834,11 @@ const _dbgRear=new Array();
   });
   const revBoxMat=new THREE.MeshBasicMaterial({color:0xffefc8,transparent:true,opacity:0.65,toneMapped:false});
   const revBox=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.072,cd.h*0.026),revBoxMat);
-  revBox.position.set(cd.w*0.155,cd.h*0.365,cd.minZ+0.025);
+  revBox.position.set(cd.w*0.150,cd.h*0.382,cd.minZ+0.025);
   revBox.rotation.y=Math.PI;
   const revSpMat=new THREE.SpriteMaterial({map:revTex,color:0xfff2d2,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
   const revSp=new THREE.Sprite(revSpMat);
-  revSp.position.set(cd.w*0.155,cd.h*0.365,cd.minZ+0.01);
+  revSp.position.set(cd.w*0.150,cd.h*0.382,cd.minZ+0.01);
   revSp.scale.set(0.22,0.11,1);
   revGrp.add(revBox,revSp);
   // 2枚目実車再現：繊細な光の筋＋ヘッドライト表面への密着配置
