@@ -61,6 +61,15 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   #tachoWrap{bottom:8px;width:254px}
   #gtSpd{font-size:27px}#gtGear{font-size:30px}#gtRpm{font-size:11px}
 }
+#shiftWrap{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:172px;width:48px;height:192px;background:rgba(10,12,18,.48);border:1.5px solid rgba(255,255,255,.32);border-radius:24px;display:none;flex-direction:column;justify-content:space-between;align-items:center;padding:5px 0;z-index:22;touch-action:none;backdrop-filter:blur(4px)}
+.shPos{width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:rgba(15,18,26,.55);color:rgba(255,255,255,.65);font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:all .15s}
+.shPos.act{color:#ffffff;border-color:#ffffff;background:rgba(255,255,255,.18);text-shadow:0 0 6px rgba(255,255,255,.8)}
+#shKnob{position:absolute;left:3px;top:3px;width:42px;height:42px;border-radius:50%;border:2.5px solid #ffffff;box-shadow:0 0 10px rgba(255,255,255,.65),inset 0 0 0 2px rgba(0,0,0,.5);pointer-events:none;transition:transform .16s cubic-bezier(.2,.8,.3,1)}
+@media (orientation:landscape) and (max-height:500px){
+  #shiftWrap{bottom:136px;width:42px;height:164px;border-radius:21px;padding:4px 0}
+  .shPos{width:32px;height:32px;font-size:14px}
+  #shKnob{left:2.5px;top:2.5px;width:35px;height:35px}
+}
 </style>
 <script>window.addEventListener('error',e=>{const m=document.getElementById('loadMsg');if(m)m.textContent='エラー('+e.lineno+'行目): '+e.message;});</script>
 </head>
@@ -87,6 +96,13 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
       <div class="gtMt">MT</div>
     </div>
   </div>
+</div>
+<div id="shiftWrap">
+  <div id="shKnob"></div>
+  <div class="shPos" data-s="P">P</div>
+  <div class="shPos" data-s="R">R</div>
+  <div class="shPos" data-s="N">N</div>
+  <div class="shPos act" data-s="D">D</div>
 </div>
 <div class="ctrls" id="ctrlUi" style="align-items:flex-end;padding:0 18px">
   <div class="grp">
@@ -157,7 +173,7 @@ const carLight=new THREE.PointLight(0xdbeafe,3.2,8);carLight.position.set(0,2.6,
 const wheels=[],fronts=[],bldgPolys=[],beacons=[],sigList=[],lampSprites=[];
 let steerWheel=null,lightOn=true,vm=0,timeMode=0,v=0,hd=0,stA=0,gameStarted=false;
 
-startBtn.onclick=()=>{gameStarted=true;titleScreen.style.opacity='0';setTimeout(()=>{titleScreen.style.display='none';},400);document.getElementById('hud').style.display='block';document.getElementById('topUi').style.display='flex';document.getElementById('ctrlUi').style.display='flex';};
+startBtn.onclick=()=>{gameStarted=true;titleScreen.style.opacity='0';setTimeout(()=>{titleScreen.style.display='none';},400);document.getElementById('hud').style.display='block';document.getElementById('topUi').style.display='flex';document.getElementById('ctrlUi').style.display='flex';document.getElementById('shiftWrap').style.display='flex';};
 
 function mkTex(w,h,fn,rx=1,ry=1){
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);
@@ -873,7 +889,28 @@ const bindPedal=(slotId,fillId,pctId,key)=>{
 };
 bindPedal('brkSlot','brkFill','brkPct','b');
 bindPedal('gasSlot','gasFill','gasPct','g');
-
+let shiftMode='D';
+const shiftModes=['P','R','N','D'];
+const shiftWrap=document.getElementById('shiftWrap'),shKnob=document.getElementById('shKnob'),shItems=shiftWrap.querySelectorAll('.shPos');
+const setShift=(m)=>{
+  shiftMode=m;
+  const idx=shiftModes.indexOf(m);
+  const step=(shiftWrap.clientHeight-shKnob.offsetHeight-6)/3;
+  shKnob.style.transform=`translateY(${idx*step}px)`;
+  shItems.forEach(el=>el.classList.toggle('act',el.dataset.s===m));
+};
+setTimeout(()=>setShift('D'),50);
+window.addEventListener('resize',()=>setShift(shiftMode));
+let shTouchId=null;
+const handleShiftTouch=t=>{
+  const r=shiftWrap.getBoundingClientRect();
+  const ratio=THREE.MathUtils.clamp((t.clientY-r.top)/r.height,0,0.999);
+  setShift(shiftModes[Math.floor(ratio*4)]);
+};
+shiftWrap.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(shTouchId===null){shTouchId=e.changedTouches[0].identifier;handleShiftTouch(e.changedTouches[0]);}},{passive:false});
+shiftWrap.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===shTouchId)handleShiftTouch(t);},{passive:false});
+const endShift=e=>{for(const t of e.changedTouches)if(t.identifier===shTouchId)shTouchId=null;};
+shiftWrap.addEventListener('touchend',endShift);shiftWrap.addEventListener('touchcancel',endShift);
 const clk=new THREE.Clock();
 (function loop(){
   requestAnimationFrame(loop);
@@ -1019,16 +1056,17 @@ const clk=new THREE.Clock();
     tachoWrap.style.display='block';
     const gearMaxSpd=[0,58,96,134,172,215,275];
     let gear=1;
-    if(v<-0.2)gear=-1;
-    else if(kmh<1 && inp.g<0.05)gear=0;
+    if(shiftMode==='P')gear=-2;
+    else if(shiftMode==='R')gear=-1;
+    else if(shiftMode==='N')gear=0;
     else{for(let g=1;g<=6;g++){if(kmh<=gearMaxSpd[g]){gear=g;break;}}}
     let rpm=900;
-    if(gear===0){rpm=900+inp.g*5500;}
-    else if(gear===-1){rpm=1100+(kmh/28)*5500;}
+    if(gear===-2||gear===0){rpm=900+inp.g*7400;}
+    else if(gear===-1){rpm=950+(kmh/41)*6800+inp.g*400;}
     else{
       const prevMax=gear===1?0:gearMaxSpd[gear-1]*0.68;
       const ratio=THREE.MathUtils.clamp((kmh-prevMax)/(gearMaxSpd[gear]-prevMax),0,1);
-      rpm=Math.round(1400+ratio*6900+inp.g*350);
+      rpm=Math.round(1100+ratio*7200+inp.g*350);
     }
     rpm=THREE.MathUtils.clamp(rpm,850,8600);
     const segs=tachoSvg.querySelectorAll('.gtSeg');
@@ -1052,8 +1090,8 @@ const clk=new THREE.Clock();
       }
     }
     const gEl=document.getElementById('gtGear');
-    gEl.textContent=gear===-1?'R':gear===0?'N':gear;
-    gEl.style.color=(isRev&&revFlash)?'#38bdf8':gear===-1?'#ef4444':'#ffffff';
+    gEl.textContent=gear===-2?'P':gear===-1?'R':gear===0?'N':gear;
+    gEl.style.color=(isRev&&revFlash)?'#38bdf8':gear===-1?'#ef4444':gear===-2?'#facc15':'#ffffff';
     document.getElementById('gtSpd').textContent=Math.abs(Math.round(v*3.6));
     document.getElementById('gtRpm').textContent=rpm+' RPM';
   }else{
