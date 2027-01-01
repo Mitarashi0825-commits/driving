@@ -1090,11 +1090,14 @@ const clk=new THREE.Clock();
     }
     let curRpm=tachoWrap._rpm||900;
     if(gear===-2||gear===0){
-      const boostSpd=curRpm>3200?7.2:4.6;
-      const spd=targetRpm>curRpm?boostSpd:3.8;
-      curRpm=THREE.MathUtils.lerp(curRpm,targetRpm,Math.min(1,spd*dt));
+      if(targetRpm>curRpm){
+        const boostSpd=curRpm>3400?7.5:4.4;
+        curRpm=THREE.MathUtils.lerp(curRpm,targetRpm,Math.min(1,boostSpd*dt));
+      }else{
+        const dropSpd=curRpm>5000?2.3:curRpm>2400?1.35:0.75;
+        curRpm=THREE.MathUtils.lerp(curRpm,targetRpm,Math.min(1,dropSpd*dt));
+      }
       if(curRpm>8250 && inp.g>0.9)curRpm-=Math.abs(Math.sin(elap*45))*220;
-    }else{
       curRpm=THREE.MathUtils.lerp(curRpm,targetRpm,Math.min(1,18*dt));
     }
     tachoWrap._rpm=curRpm;
