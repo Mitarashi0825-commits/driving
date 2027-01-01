@@ -665,21 +665,22 @@ const _dbgRear=new Array();
           c.emissiveIntensity=1.5;
 
           const toBody=new THREE.Matrix4().copy(invBodyMat).multiply(o.matrixWorld);
-          const cxOut=(cd.w*0.338).toFixed(3),cxIn=(cd.w*0.218).toFixed(3),cy=(cd.h*0.628).toFixed(3);
+          const cxOut=(cd.w*0.338).toFixed(3),cyOut=(cd.h*0.628).toFixed(3);
+          const cxIn=(cd.w*0.228).toFixed(3),cyIn=(cd.h*0.606).toFixed(3);
           const rOut=(cd.w*0.044).toFixed(3),rIn=(cd.w*0.032).toFixed(3);
           const tailMaxZ=(cd.minZ+0.42).toFixed(3);
-          const hiX=(cd.w*0.080).toFixed(3);
-          const yT1=(cd.h*0.715).toFixed(3),yT2=(cd.h*0.755).toFixed(3),zT=(cd.minZ+0.15).toFixed(3);
+          const hiX=(cd.w*0.042).toFixed(3);
+          const yT1=(cd.h*0.728).toFixed(3),yT2=(cd.h*0.742).toFixed(3),zT=(cd.minZ+0.15).toFixed(3);
           const yR1=(cd.h*0.895).toFixed(3),yR2=(cd.h*0.950).toFixed(3),zR1=(cd.minZ+0.45).toFixed(3),zR2=(cd.minZ+0.85).toFixed(3);
 
-          c.customProgramCacheKey=()=>'r34_rear_all_v3';
+          c.customProgramCacheKey=()=>'r34_rear_all_v4';
           c.onBeforeCompile=s=>{
             s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
             s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
             s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform float uTailPow;\nuniform float uHiPow;');
             s.fragmentShader=s.fragmentShader.replace(
               '#include <emissivemap_fragment>',
-              '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cy+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cy+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep(0.018,0.005,min(d1,d2)):0.0;\nbool inTrunkHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yT1+' && vLocalBodyPos.y<'+yT2+' && vLocalBodyPos.z<'+zT+');\nbool inRoofHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yR1+' && vLocalBodyPos.y<'+yR2+' && vLocalBodyPos.z>'+zR1+' && vLocalBodyPos.z<'+zR2+');\nfloat hi=(inTrunkHi||inRoofHi)?1.0:0.0;\ntotalEmissiveRadiance*=(ring*uTailPow + hi*uHiPow);'
+              '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cyOut+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cyIn+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep(0.018,0.005,min(d1,d2)):0.0;\nbool inTrunkHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yT1+' && vLocalBodyPos.y<'+yT2+' && vLocalBodyPos.z<'+zT+');\nbool inRoofHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yR1+' && vLocalBodyPos.y<'+yR2+' && vLocalBodyPos.z>'+zR1+' && vLocalBodyPos.z<'+zR2+');\nfloat hi=(inTrunkHi||inRoofHi)?1.0:0.0;\ntotalEmissiveRadiance*=(ring*uTailPow + hi*uHiPow);'
             );
             s.uniforms.uToBody={value:toBody};
             s.uniforms.uTailPow={value:1.0};
