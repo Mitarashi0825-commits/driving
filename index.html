@@ -945,7 +945,7 @@ const _dbgRear=new Array();
     p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
   }
   const meterGrp=new THREE.Group();
-  meterGrp.position.set(-cd.w*0.184,cd.h*0.668,0.36);
+  meterGrp.position.set(-cd.w*0.184,cd.h*0.674,0.375);
   meterGrp.rotation.x=-0.26;
   body.add(meterGrp);
 
@@ -953,7 +953,7 @@ const _dbgRear=new Array();
   const mg=mCv.getContext('2d');
   const mTex=new THREE.CanvasTexture(mCv);mTex.colorSpace=THREE.SRGBColorSpace;
   const mMat=new THREE.MeshBasicMaterial({map:mTex,transparent:true,toneMapped:false});
-  const mPlane=new THREE.Mesh(new THREE.PlaneGeometry(0.215,0.092),mMat);
+  const mPlane=new THREE.Mesh(new THREE.PlaneGeometry(0.256,0.110),mMat);
   mPlane.rotation.y=Math.PI;
   meterGrp.add(mPlane);
 
@@ -1054,7 +1054,7 @@ const _dbgRear=new Array();
 
   const mkNismoNeedle=(px,py,len,wBase)=>{
     const piv=new THREE.Group();
-    piv.position.set(((px/1024)-0.5)*-0.215,(0.5-(py/440))*0.092,-0.002);
+    piv.position.set(((px/1024)-0.5)*-0.256,(0.5-(py/440))*0.110,-0.002);
     const bar=new THREE.Mesh(
       new THREE.BoxGeometry(wBase,len,0.0015),
       new THREE.MeshBasicMaterial({color:0xff2211,toneMapped:false})
@@ -1071,11 +1071,11 @@ const _dbgRear=new Array();
     grp:meterGrp,
     draw:drawNismoDial,
     lastKey:'',
-    rpm:mkNismoNeedle(375,212,0.027,0.0020),
-    spd:mkNismoNeedle(665,212,0.027,0.0020),
-    oil:mkNismoNeedle(375,322,0.010,0.0014),
-    tmp:mkNismoNeedle(148,295,0.011,0.0015),
-    fuel:mkNismoNeedle(888,295,0.011,0.0015)
+    rpm:mkNismoNeedle(375,212,0.032,0.0022),
+    spd:mkNismoNeedle(665,212,0.032,0.0022),
+    oil:mkNismoNeedle(375,322,0.011,0.0015),
+    tmp:mkNismoNeedle(148,295,0.013,0.0016),
+    fuel:mkNismoNeedle(888,295,0.013,0.0016)
   };
 ms.style.whiteSpace='pre-wrap';ms.textContent=_dbgRear.join('\n');
   syncLight();
@@ -1413,15 +1413,15 @@ const clk=new THREE.Clock();
       if(vm===2){
         const k=shiftMode+'_'+lightOn;
         if(mn.lastKey!==k){mn.lastKey=k;mn.draw(shiftMode,lightOn);}
-        const sAng=0.76*Math.PI,eAng=2.24*Math.PI;
+        const startZ=0.74*Math.PI,sweepZ=1.48*Math.PI;
         const rpmT=THREE.MathUtils.clamp(rpm/11000,0,1);
         const spdT=THREE.MathUtils.clamp(kmh/320,0,1);
         const oilT=THREE.MathUtils.clamp(0.28+(rpm/11000)*0.55,0,1);
-        mn.rpm.rotation.z=(sAng+rpmT*(eAng-sAng)-Math.PI/2);
-        mn.spd.rotation.z=(sAng+spdT*(eAng-sAng)-Math.PI/2);
-        mn.oil.rotation.z=(-Math.PI/2+oilT*Math.PI);
-        mn.tmp.rotation.z=(-0.18*Math.PI);
-        mn.fuel.rotation.z=(-0.28*Math.PI);
+        mn.rpm.rotation.z=startZ-rpmT*sweepZ;
+        mn.spd.rotation.z=startZ-spdT*sweepZ;
+        mn.oil.rotation.z=0.45*Math.PI-oilT*(0.90*Math.PI);
+        mn.tmp.rotation.z=0.12*Math.PI;
+        mn.fuel.rotation.z=-0.08*Math.PI;
       }
     }
   }else{
