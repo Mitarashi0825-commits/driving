@@ -684,7 +684,11 @@ const syncLight=()=>{
   }
 };
 lb.onclick=()=>{lightMode=(lightMode+1)%3;syncLight();};
-vb.onclick=()=>{vm=(vm+1)%3;vb.textContent=vm===0?'📷 VIEW: 後方':vm===1?'📷 VIEW: ボンネット':'📷 VIEW: 車内';};
+vb.onclick=()=>{
+  const moved=Math.abs(window._camYaw||0)>0.02||Math.abs(window._camPit||0)>0.02||Math.abs((window._camZoom||1.0)-1.0)>0.02;
+  window._camYaw=0;window._camPit=0;window._camZoom=1.0;
+  if(!moved){vm=(vm+1)%3;vb.textContent=vm===0?'📷 VIEW: 後方':vm===1?'📷 VIEW: ボンネット':'📷 VIEW: 車内';}
+};
 tb.onclick=()=>{
   timeMode=(timeMode+1)%3;
   if(timeMode===0){
@@ -1280,7 +1284,7 @@ renderer.domElement.addEventListener('touchend',e=>{
 });
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
-vb.addEventListener('click',()=>{window._camYaw=0;window._camPit=0;window._camZoom=1.0;});
+
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);};
 </script>
 </body>
