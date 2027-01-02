@@ -944,45 +944,139 @@ const _dbgRear=new Array();
     const lc=p.worldToLocal(sc2.clone()),piv=new THREE.Group();piv.position.copy(lc);piv.rotation.x=-0.38;p.add(piv);
     p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
   }
-  // R34内装メーター針（左：スピードメーター、右：タコメーター）のセットアップ
-  const meterGrp=new THREE.Group();body.add(meterGrp);
-  window._meterNeedles={spd:null,rpm:null,grp:meterGrp,baseAng:0.75*Math.PI,sweep:1.45*Math.PI};
-  const foundNeedles=[];
-  m.traverse(o=>{
-    if(o.isMesh&&/needle|pointer|hand/i.test(o.name)&&!/clock/i.test(o.name))foundNeedles.push(o);
-  });
-  if(foundNeedles.length>=2){
-    foundNeedles.sort((a,b)=>{
-      const ax=new THREE.Box3().setFromObject(a).getCenter(new THREE.Vector3()).x;
-      const bx=new THREE.Box3().setFromObject(b).getCenter(new THREE.Vector3()).x;
-      return ax-bx;
-    });
-    const wrapNeedle=o=>{
-      const nb=new THREE.Box3().setFromObject(o),nc=nb.getCenter(new THREE.Vector3()),p=o.parent;
-      const lc=p.worldToLocal(nc.clone()),piv=new THREE.Group();piv.position.copy(lc);p.add(piv);
-      p.remove(o);o.position.sub(lc);piv.add(o);return piv;
+  const meterGrp=new THREE.Group();
+  meterGrp.position.set(-cd.w*0.184,cd.h*0.625,0.22);
+  meterGrp.rotation.x=-0.18;
+  body.add(meterGrp);
+
+  const mCv=document.createElement('canvas');mCv.width=1024;mCv.height=440;
+  const mg=mCv.getContext('2d');
+  const mTex=new THREE.CanvasTexture(mCv);mTex.colorSpace=THREE.SRGBColorSpace;
+  const mMat=new THREE.MeshBasicMaterial({map:mTex,transparent:true,toneMapped:false});
+  const mPlane=new THREE.Mesh(new THREE.PlaneGeometry(0.24,0.103),mMat);
+  mPlane.rotation.y=Math.PI;
+  meterGrp.add(mPlane);
+
+  const drawNismoDial=(shiftTxt,lit)=>{
+    const w=1024,h=440;
+    mg.clearRect(0,0,w,h);
+    mg.save();
+    mg.beginPath();mg.roundRect(14,12,w-28,h-24,46);mg.clip();
+    const bgGrd=mg.createLinearGradient(0,0,w,h);
+    bgGrd.addColorStop(0,'#2e323b');bgGrd.addColorStop(0.5,'#454a56');bgGrd.addColorStop(1,'#272a32');
+    mg.fillStyle=bgGrd;mg.fillRect(0,0,w,h);
+    mg.fillStyle='rgba(255,255,255,0.035)';
+    for(let x=0;x<w;x+=3)mg.fillRect(x,0,1,h);
+    mg.restore();
+
+    const amb=lit?'#ff9e1b':'#cbd5e1';
+    const glow=lit?'rgba(255,140,0,0.85)':'rgba(0,0,0,0)';
+    const sAng=0.76*Math.PI,eAng=2.24*Math.PI;
+
+    const drawGauge=(cx,cy,r,maxVal,step,subStep,labels,unit,logo,redFrom)=>{
+      mg.save();
+      mg.beginPath();mg.arc(cx,cy,r+8,0,Math.PI*2);mg.fillStyle='#111318';mg.fill();
+      mg.beginPath();mg.arc(cx,cy,r,0,Math.PI*2);mg.fillStyle='#171920';mg.fill();
+      mg.shadowColor=glow;mg.shadowBlur=lit?10:0;
+      for(let v=0;v<=maxVal;v+=subStep){
+        const t=v/maxVal,a=sAng+t*(eAng-sAng);
+        const isMaj=(v%step===0);
+        const r1=r-(isMaj?20:11),r2=r-3;
+        mg.strokeStyle=(redFrom!==null&&v>=redFrom)?'#ff3b30':amb;
+        mg.lineWidth=isMaj?3.2:1.6;
+        mg.beginPath();mg.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);mg.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);mg.stroke();
+      }
+      mg.fillStyle=amb;mg.font='italic bold 21px Arial,sans-serif';mg.textAlign='center';mg.textBaseline='middle';
+      labels.forEach(val=>{
+        const t=val/maxVal,a=sAng+t*(eAng-sAng);
+        const tr=r-38;
+        mg.fillText(String(val),cx+Math.cos(a)*tr,cy+Math.sin(a)*tr);
+      });
+      if(logo==='NISMO'){
+        mg.shadowBlur=0;mg.fillStyle='#ffffff';mg.font='italic 900 18px Arial,sans-serif';
+        mg.fillText('nism',cx-6,cy-42);
+        mg.fillStyle='#ef4444';mg.fillRect(cx+23,cy-49,13,13);
+      }else if(logo==='GTR'){
+        mg.shadowBlur=0;mg.fillStyle='#e2e8f0';mg.font='900 13px Arial,sans-serif';
+        mg.fillText('GT',cx,cy-50);
+        mg.fillStyle='#ef4444';mg.font='italic 900 22px Arial,sans-serif';
+        mg.fillText('R',cx,cy-33);
+      }
+      mg.shadowBlur=lit?6:0;mg.fillStyle='#94a3b8';mg.font='bold 12px Arial,sans-serif';
+      mg.fillText(unit,cx,cy+34);
+      mg.restore();
     };
-    window._meterNeedles.spd=wrapNeedle(foundNeedles[0]);
-    window._meterNeedles.rpm=wrapNeedle(foundNeedles[foundNeedles.length-1]);
-  }else{
-    const mkNeedle=(x,y,z,len)=>{
-      const piv=new THREE.Group();piv.position.set(x,y,z);piv.rotation.x=-0.32;
-      const bar=new THREE.Mesh(
-        new THREE.BoxGeometry(0.0035,len,0.002),
-        new THREE.MeshBasicMaterial({color:0xff2a2a,toneMapped:false})
-      );
-      bar.position.y=len*0.42;
-      const cap=new THREE.Mesh(
-        new THREE.CylinderGeometry(0.007,0.007,0.003,12),
-        new THREE.MeshBasicMaterial({color:0x1e293b})
-      );
-      cap.rotation.x=Math.PI/2;
-      piv.add(bar,cap);meterGrp.add(piv);return piv;
+
+    drawGauge(375,212,148,11,1,0.2,[0,1,2,3,4,5,6,7,8,9,10,11],'x1000r/min','NISMO',9);
+    mg.save();
+    mg.beginPath();mg.arc(375,322,52,Math.PI,0);mg.fillStyle='#14161c';mg.fill();
+    mg.shadowColor=glow;mg.shadowBlur=lit?8:0;mg.strokeStyle=amb;mg.fillStyle=amb;
+    for(let i=0;i<=8;i++){
+      const a=Math.PI+(i/8)*Math.PI,maj=(i%4===0);
+      mg.lineWidth=maj?2.5:1.4;
+      mg.beginPath();mg.moveTo(375+Math.cos(a)*(maj?38:42),322+Math.sin(a)*(maj?38:42));mg.lineTo(375+Math.cos(a)*48,322+Math.sin(a)*48);mg.stroke();
+    }
+    mg.font='bold 14px Arial';mg.textAlign='center';
+    mg.fillText('0',346,310);mg.fillText('4',375,296);mg.fillText('8',404,310);
+    mg.fillStyle='#090b0e';mg.fillRect(342,324,66,20);
+    mg.fillStyle=amb;mg.font='bold 12px monospace';mg.fillText('034812',375,335);
+    mg.restore();
+
+    drawGauge(665,212,148,320,20,5,[20,40,60,80,100,120,140,160,180,200,220,240,260,280,300,320],'km/h','GTR',null);
+    mg.save();
+    mg.fillStyle='#090b0e';mg.beginPath();mg.roundRect(625,296,80,32,6);mg.fill();
+    mg.strokeStyle='#334155';mg.lineWidth=1.5;mg.stroke();
+    mg.shadowColor=glow;mg.shadowBlur=lit?10:0;
+    mg.fillStyle=amb;mg.font='italic 900 22px Arial,sans-serif';mg.textAlign='center';mg.textBaseline='middle';
+    mg.fillText(shiftTxt,665,313);
+    mg.restore();
+
+    const drawMini=(cx,cy,topLbl,botLbl,sA,eA)=>{
+      mg.save();
+      mg.beginPath();mg.arc(cx,cy,66,0,Math.PI*2);mg.fillStyle='#111318';mg.fill();
+      mg.beginPath();mg.arc(cx,cy,60,0,Math.PI*2);mg.fillStyle='#e2e8f0';mg.fill();
+      mg.shadowColor=glow;mg.shadowBlur=lit?8:0;
+      for(let i=0;i<=8;i++){
+        const a=sA+(i/8)*(eA-sA),maj=(i===0||i===4||i===8);
+        mg.strokeStyle=(i>=7)?'#ef4444':(lit?'#ff9800':'#334155');mg.lineWidth=maj?3:1.8;
+        mg.beginPath();mg.moveTo(cx+Math.cos(a)*(maj?44:48),cy+Math.sin(a)*(maj?44:48));mg.lineTo(cx+Math.cos(a)*56,cy+Math.sin(a)*56);mg.stroke();
+      }
+      mg.fillStyle=lit?'#ff9800':'#1e293b';mg.font='bold 16px Arial';mg.textAlign='center';
+      mg.fillText(topLbl,cx-22,cy-24);mg.fillText(botLbl,cx+24,cy+30);
+      mg.restore();
     };
-    const mx=-cd.w*0.184,my=cd.h*0.648,mz=0.36;
-    window._meterNeedles.spd=mkNeedle(mx-0.068,my,mz,0.044);
-    window._meterNeedles.rpm=mkNeedle(mx+0.068,my,mz,0.046);
-  }
+    drawMini(148,295,'H','C',-0.65*Math.PI,0.32*Math.PI);
+    drawMini(888,295,'F','E',-0.65*Math.PI,0.32*Math.PI);
+
+    mTex.needsUpdate=true;
+  };
+  drawNismoDial('D',true);
+
+  const mkNismoNeedle=(px,py,len,wBase)=>{
+    const piv=new THREE.Group();
+    piv.position.set(((px/1024)-0.5)*-0.24,(0.5-(py/440))*0.103,-0.002);
+    const bar=new THREE.Mesh(
+      new THREE.BoxGeometry(wBase,len,0.0015),
+      new THREE.MeshBasicMaterial({color:0xff2211,toneMapped:false})
+    );
+    bar.position.y=len*0.42;
+    const cap=new THREE.Mesh(
+      new THREE.CylinderGeometry(wBase*2.6,wBase*2.6,0.0025,14),
+      new THREE.MeshBasicMaterial({color:0x0f1115})
+    );
+    cap.rotation.x=Math.PI/2;
+    piv.add(bar,cap);meterGrp.add(piv);return piv;
+  };
+  window._meterNeedles={
+    grp:meterGrp,
+    draw:drawNismoDial,
+    lastKey:'',
+    rpm:mkNismoNeedle(375,212,0.031,0.0022),
+    spd:mkNismoNeedle(665,212,0.031,0.0022),
+    oil:mkNismoNeedle(375,322,0.011,0.0015),
+    tmp:mkNismoNeedle(148,295,0.012,0.0016),
+    fuel:mkNismoNeedle(888,295,0.012,0.0016)
+  };
 ms.style.whiteSpace='pre-wrap';ms.textContent=_dbgRear.join('\n');
   syncLight();
   carReady=true;checkReady();
