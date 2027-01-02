@@ -705,7 +705,9 @@ tb.onclick=()=>{
     lampSprites.forEach(s=>s.visible=false);lightOn=false;syncLight();tb.textContent='☀️ TIME: 昼間';
   }
 };
-
+[lb,vb,tb].forEach(btn=>{
+  btn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();btn.onclick();},{passive:false});
+});
 setTimeout(()=>{if(!carReady){carReady=true;checkReady();}},6000);
 
 const mgr=new THREE.LoadingManager();mgr.setURLModifier(u=>u.replace('./textures/','./').replace('textures/',''));
