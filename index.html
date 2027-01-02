@@ -881,12 +881,12 @@ const _dbgRear=new Array();
     sp.scale.set(gs,gs,1);
     grp.add(core,sp);
   };
-  mkTurnLamp(turnLGrp, cd.w*0.328, cd.h*0.332, cd.maxZ-0.08, 0.18, cd.w*0.068, cd.h*0.030, 0.26, false);
-  mkTurnLamp(turnLGrp, cd.w*0.491, cd.h*0.502, cd.maxZ*0.365, Math.PI/2, 0.052, 0.022, 0.11, false);
-  mkTurnLamp(turnLGrp, cd.w*0.236, cd.h*0.614, cd.minZ+0.13, Math.PI, cd.w*0.023, 0, 0.19, true);
-  mkTurnLamp(turnRGrp, -cd.w*0.328, cd.h*0.332, cd.maxZ-0.08, -0.18, cd.w*0.068, cd.h*0.030, 0.26, false);
-  mkTurnLamp(turnRGrp, -cd.w*0.491, cd.h*0.502, cd.maxZ*0.365, -Math.PI/2, 0.052, 0.022, 0.11, false);
-  mkTurnLamp(turnRGrp, -cd.w*0.236, cd.h*0.614, cd.minZ+0.13, Math.PI, cd.w*0.023, 0, 0.19, true);
+  mkTurnLamp(turnLGrp, cd.w*0.328, cd.h*0.332, cd.maxZ-0.105, 0.18, cd.w*0.064, cd.h*0.033, 0.25, false);
+  mkTurnLamp(turnLGrp, cd.w*0.483, cd.h*0.502, cd.maxZ*0.365, Math.PI/2, 0.052, 0.022, 0.11, false);
+  mkTurnLamp(turnLGrp, cd.w*0.236, cd.h*0.614, cd.minZ+0.075, Math.PI, cd.w*0.023, 0, 0.19, true);
+  mkTurnLamp(turnRGrp, -cd.w*0.328, cd.h*0.332, cd.maxZ-0.105, -0.18, cd.w*0.064, cd.h*0.033, 0.25, false);
+  mkTurnLamp(turnRGrp, -cd.w*0.483, cd.h*0.502, cd.maxZ*0.365, -Math.PI/2, 0.052, 0.022, 0.11, false);
+  mkTurnLamp(turnRGrp, -cd.w*0.236, cd.h*0.614, cd.minZ+0.075, Math.PI, cd.w*0.023, 0, 0.19, true);
   // 2枚目実車再現：繊細な光の筋＋ヘッドライト表面への密着配置
   headFlareGrp.clear();
   const starTex=mkTex(128,128,(g,w,h)=>{
