@@ -878,7 +878,7 @@ const _dbgRear=new Array();
     g.beginPath();g.moveTo(w*0.38,0);g.lineTo(w*0.62,0);g.lineTo(w*0.95,h);g.lineTo(w*0.05,h);g.closePath();g.fill();
   });
   const pLedMat=new THREE.MeshBasicMaterial({color:0xf8fcff,toneMapped:false});
-  const pConeMat=new THREE.MeshBasicMaterial({map:coneTex,color:0xf4faff,transparent:true,opacity:0.62,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+  const pConeMat=new THREE.MeshBasicMaterial({map:coneTex,color:0xf4faff,transparent:true,opacity:0.42,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
   [-0.045,0.045].forEach(ox=>{
     const led=new THREE.Mesh(new THREE.BoxGeometry(0.018,0.005,0.008),pLedMat);
     led.position.set(cd.w*ox,cd.h*0.440,cd.minZ+0.042);
@@ -887,7 +887,7 @@ const _dbgRear=new Array();
     cone.rotation.y=Math.PI;
     plateLampGrp.add(led,cone);
   });
-  const pPtLight=new THREE.PointLight(0xeef7ff,0.55,0.65,2.0);
+  const pPtLight=new THREE.PointLight(0xeef7ff,0.35,0.65,2.0);
   pPtLight.position.set(0,cd.h*0.432,cd.minZ+0.015);
   plateLampGrp.add(pPtLight);
 
