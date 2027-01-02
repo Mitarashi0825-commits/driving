@@ -852,6 +852,7 @@ const _dbgRear=new Array();
   revBox.rotation.y=Math.PI;
   const revCoreMat=new THREE.MeshBasicMaterial({map:revTex,color:0xfff6dc,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
   const revCore=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.072,cd.h*0.032),revCoreMat);
+  revCore.position.set(cd.w*0.138,cd.h*0.394,cd.minZ+0.010);
     revCore.rotation.y=Math.PI;
   revGrp.add(revBox,revCore);
   const tLightFL=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightFL.position.set(cd.w*0.52,0.42,cd.maxZ-0.1);
@@ -1121,10 +1122,11 @@ const clk=new THREE.Clock();
     window._turnLights.L.forEach(l=>l.intensity=lInt);
     window._turnLights.R.forEach(l=>l.intensity=rInt);
   }
-  bLt.position.set(0,0.65,cd.minZ-0.15);
-  bLt.distance=5.5;
+  bLt.position.set(0,0.40,cd.minZ-0.38);
+  bLt.distance=5.2;
   bLt.decay=1.8;
-  bLt.intensity=(inp.b>0.05)?(1.8*inp.b):lightOn?0.35:0.0;
+  bLt.color.setHex((shiftMode==='R'&&inp.b<=0.05)?0xfff2d2:0xff1111);
+  bLt.intensity=(inp.b>0.05)?(1.8*inp.b):(shiftMode==='R')?1.1:lightOn?0.35:0.0;
   if(window._rearMats)window._rearMats.forEach(mt=>{if(mt.userData.uTail){mt.userData.uTail.uTurnL.value=tPowL;mt.userData.uTail.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{if(mt.userData.uHead){mt.userData.uHead.uTurnL.value=tPowL;mt.userData.uHead.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{
