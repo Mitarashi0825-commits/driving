@@ -945,24 +945,24 @@ const _dbgRear=new Array();
     p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
   }
   const meterGrp=new THREE.Group();
-  meterGrp.position.set(-cd.w*0.184,cd.h*0.678,0.375);
+  meterGrp.position.set(-cd.w*0.184,cd.h*0.670,0.375);
   meterGrp.rotation.x=-0.26;
   body.add(meterGrp);
 
-  const mW=0.238,mH=0.098;
+  const mW=0.282,mH=0.114;
   const mCv=document.createElement('canvas');mCv.width=1024;mCv.height=420;
   const mg=mCv.getContext('2d');
   const mTex=new THREE.CanvasTexture(mCv);mTex.colorSpace=THREE.SRGBColorSpace;
 
   const baseShape=new THREE.Shape();
-  const bx=mW*0.48,by=mH*0.46,br=0.014;
+  const bx=mW*0.49,by=mH*0.48,br=0.016;
   baseShape.moveTo(-bx+br,-by);baseShape.lineTo(bx-br,-by);baseShape.quadraticCurveTo(bx,-by,bx,-by+br);
   baseShape.lineTo(bx,by-br);baseShape.quadraticCurveTo(bx,by,bx-br,by);
   baseShape.lineTo(-bx+br,by);baseShape.quadraticCurveTo(-bx,by,-bx,by-br);
   baseShape.lineTo(-bx,-by+br);baseShape.quadraticCurveTo(-bx,-by,-bx+br,-by);
   const basePanel=new THREE.Mesh(
     new THREE.ShapeGeometry(baseShape),
-    new THREE.MeshStandardMaterial({color:0x1b1e24,roughness:0.45,metalness:0.65})
+    new THREE.MeshStandardMaterial({color:0x08090c,roughness:0.55,metalness:0.4})
   );
   basePanel.rotation.y=Math.PI;
   meterGrp.add(basePanel);
