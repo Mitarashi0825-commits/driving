@@ -1248,25 +1248,36 @@ const clk=new THREE.Clock();
   tilesRenderer.update();
   composer.render();
 })();
-let tx0=0,ty0=0,pinch0=0;
+let tx0=0,ty0=0,pinch0=0,camTouchId=null;
 const getPinch=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 renderer.domElement.addEventListener('touchstart',e=>{
   e.preventDefault();
-  if(e.touches.length===1){tx0=e.touches[0].clientX;ty0=e.touches[0].clientY;}
-  else if(e.touches.length===2){pinch0=getPinch(e.touches);}
+  if(e.targetTouches.length===1){
+    const t=e.targetTouches[0];
+    camTouchId=t.identifier;tx0=t.clientX;ty0=t.clientY;
+  }else if(e.targetTouches.length===2){
+    camTouchId=null;pinch0=getPinch(e.targetTouches);
+  }
 },{passive:false});
 renderer.domElement.addEventListener('touchmove',e=>{
   e.preventDefault();
-  if(e.touches.length===1){
-    window._camYaw=(window._camYaw||0)-(e.touches[0].clientX-tx0)*0.006;
-    window._camPit=THREE.MathUtils.clamp((window._camPit||0)+(e.touches[0].clientY-ty0)*0.004,-0.45,0.65);
-    tx0=e.touches[0].clientX;ty0=e.touches[0].clientY;
-  }else if(e.touches.length===2&&pinch0>0){
-    const p1=getPinch(e.touches);
+  if(e.targetTouches.length===1){
+    const t=e.targetTouches[0];
+    if(camTouchId===t.identifier){
+      window._camYaw=(window._camYaw||0)-(t.clientX-tx0)*0.006;
+      window._camPit=THREE.MathUtils.clamp((window._camPit||0)+(t.clientY-ty0)*0.004,-0.45,0.65);
+    }
+    camTouchId=t.identifier;tx0=t.clientX;ty0=t.clientY;
+  }else if(e.targetTouches.length===2&&pinch0>0){
+    const p1=getPinch(e.targetTouches);
     window._camZoom=THREE.MathUtils.clamp((window._camZoom||1.0)*(pinch0/p1),0.45,2.4);
     pinch0=p1;
   }
 },{passive:false});
+renderer.domElement.addEventListener('touchend',e=>{
+  if(e.targetTouches.length===0)camTouchId=null;
+  else if(e.targetTouches.length===1){const t=e.targetTouches[0];camTouchId=t.identifier;tx0=t.clientX;ty0=t.clientY;}
+});
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
 vb.addEventListener('click',()=>{window._camYaw=0;window._camPit=0;window._camZoom=1.0;});
