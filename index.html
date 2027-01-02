@@ -865,6 +865,25 @@ const _dbgRear=new Array();
   const bLtL=new THREE.PointLight(0xff1515,0,6.8,1.5);bLtL.position.set(cd.w*0.30,0.58,cd.minZ-0.85);
   const bLtR=new THREE.PointLight(0xff1515,0,6.8,1.5);bLtR.position.set(-cd.w*0.30,0.58,cd.minZ-0.85);
   body.add(bLtL,bLtR);window._brakeLights=[bLtL,bLtR];
+  const plateLampGrp=new THREE.Group();plateLampGrp.visible=true;body.add(plateLampGrp);
+  window._plateLampGrp=plateLampGrp;
+  const pLedMat=new THREE.MeshBasicMaterial({color:0xf8fcff,toneMapped:false});
+  const pGlowMat=new THREE.SpriteMaterial({map:revTex,color:0xeef7ff,transparent:true,opacity:0.75,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+  [-0.048,0.048].forEach(ox=>{
+    const led=new THREE.Mesh(new THREE.BoxGeometry(0.022,0.008,0.012),pLedMat);
+    led.position.set(cd.w*ox,cd.h*0.448,cd.minZ+0.024);
+    const sp=new THREE.Sprite(pGlowMat);
+    sp.position.set(cd.w*ox,cd.h*0.438,cd.minZ+0.012);
+    sp.scale.set(0.11,0.065,1);
+    plateLampGrp.add(led,sp);
+  });
+  const pPlateGlow=new THREE.Mesh(
+    new THREE.PlaneGeometry(cd.w*0.185,cd.h*0.095),
+    new THREE.MeshBasicMaterial({map:revTex,color:0xf4f9ff,transparent:true,opacity:0.42,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})
+  );
+  pPlateGlow.position.set(0,cd.h*0.395,cd.minZ+0.008);
+  pPlateGlow.rotation.y=Math.PI;
+  plateLampGrp.add(pPlateGlow);
   const tLightFL=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightFL.position.set(cd.w*0.52,0.42,cd.maxZ-0.1);
   const tLightRL=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightRL.position.set(cd.w*0.52,0.55,cd.minZ+0.1);
   const tLightFR=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightFR.position.set(-cd.w*0.52,0.42,cd.maxZ-0.1);
@@ -1142,6 +1161,7 @@ const clk=new THREE.Clock();
     window._brakeLights.forEach(l=>l.intensity=bInt);
   }
   if(window._revLight)window._revLight.intensity=(shiftMode==='R')?0.28:0.0;
+  if(window._plateLampGrp)window._plateLampGrp.visible=lightOn;
   if(window._rearMats)window._rearMats.forEach(mt=>{if(mt.userData.uTail){mt.userData.uTail.uTurnL.value=tPowL;mt.userData.uTail.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{if(mt.userData.uHead){mt.userData.uHead.uTurnL.value=tPowL;mt.userData.uHead.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{
