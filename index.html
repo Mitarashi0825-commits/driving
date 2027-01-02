@@ -867,21 +867,32 @@ const _dbgRear=new Array();
   body.add(bLtL,bLtR);window._brakeLights=[bLtL,bLtR];
   const plateLampGrp=new THREE.Group();plateLampGrp.visible=true;body.add(plateLampGrp);
   window._plateLampGrp=plateLampGrp;
+  const plateGradTex=mkTex(128,128,(g,w,h)=>{
+    const grd=g.createLinearGradient(0,0,0,h);
+    grd.addColorStop(0,'rgba(255,255,255,1.0)');
+    grd.addColorStop(0.25,'rgba(240,248,255,0.85)');
+    grd.addColorStop(0.65,'rgba(225,240,255,0.42)');
+    grd.addColorStop(1,'rgba(210,235,255,0.12)');
+    g.fillStyle=grd;g.fillRect(0,0,w,h);
+    [-0.26,0.26].forEach(ox=>{
+      const cx=w*(0.5+ox),rg=g.createRadialGradient(cx,6,1,cx,10,w*0.28);
+      rg.addColorStop(0,'rgba(255,255,255,1.0)');
+      rg.addColorStop(0.45,'rgba(240,248,255,0.55)');
+      rg.addColorStop(1,'rgba(240,248,255,0)');
+      g.fillStyle=rg;g.fillRect(0,0,w,h);
+    });
+  });
   const pLedMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
-  const pGlowMat=new THREE.MeshBasicMaterial({map:revTex,color:0xeef7ff,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
-  [-0.046,0.046].forEach(ox=>{
-    const led=new THREE.Mesh(new THREE.BoxGeometry(0.020,0.006,0.008),pLedMat);
-    led.position.set(cd.w*ox,cd.h*0.440,cd.minZ+0.072);
-    const sp=new THREE.Mesh(new THREE.PlaneGeometry(0.095,0.052),pGlowMat);
-    sp.position.set(cd.w*ox,cd.h*0.432,cd.minZ+0.068);
-    sp.rotation.y=Math.PI;
-    plateLampGrp.add(led,sp);
+  [-0.045,0.045].forEach(ox=>{
+    const led=new THREE.Mesh(new THREE.BoxGeometry(0.024,0.008,0.012),pLedMat);
+    led.position.set(cd.w*ox,cd.h*0.440,cd.minZ+0.040);
+    plateLampGrp.add(led);
   });
   const pPlateGlow=new THREE.Mesh(
-    new THREE.PlaneGeometry(cd.w*0.180,cd.h*0.092),
-    new THREE.MeshBasicMaterial({map:revTex,color:0xf4f9ff,transparent:true,opacity:0.65,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})
+    new THREE.PlaneGeometry(cd.w*0.172,cd.h*0.088),
+    new THREE.MeshBasicMaterial({map:plateGradTex,color:0xf8fcff,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})
   );
-  pPlateGlow.position.set(0,cd.h*0.395,cd.minZ+0.066);
+  pPlateGlow.position.set(0,cd.h*0.396,cd.minZ+0.036);
   pPlateGlow.rotation.y=Math.PI;
   plateLampGrp.add(pPlateGlow);
   const tLightFL=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightFL.position.set(cd.w*0.52,0.42,cd.maxZ-0.1);
