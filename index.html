@@ -949,10 +949,31 @@ const _dbgRear=new Array();
     const s=new THREE.Group();sp.add(s);p.remove(w);w.position.sub(lc);s.add(w);wheels.push(s);if(wc.z>0)fronts.push(sp);
   });
   const rs=sNodes.find(o=>!sNodes.some(p=>p!==o&&p.getObjectById(o.id)));
+  const steerTilt=new THREE.Group();
+  steerTilt.rotation.x=-0.36;
+  window._steerSpin=new THREE.Group();
+  steerTilt.add(window._steerSpin);
   if(rs&&rs.parent){
-    const sc2=new THREE.Box3().setFromObject(rs).getCenter(new THREE.Vector3()),p=rs.parent;
-    const lc=p.worldToLocal(sc2.clone()),piv=new THREE.Group();piv.position.copy(lc);piv.rotation.x=-0.38;p.add(piv);
-    p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
+    const sc2=new THREE.Box3().setFromObject(rs).getCenter(new THREE.Vector3());
+    const p=rs.parent,lc=p.worldToLocal(sc2.clone());
+    steerTilt.position.copy(lc);p.add(steerTilt);
+    p.remove(rs);rs.position.sub(lc);rs.rotation.x+=0.36;
+    window._steerSpin.add(rs);
+    steerWheel=window._steerSpin;
+  }else{
+    steerTilt.position.set(-cd.w*0.184,cd.h*0.605,0.19);
+    body.add(steerTilt);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(0.172,0.017,14,36),new THREE.MeshStandardMaterial({color:0x181a1f,roughness:0.45,metalness:0.2}));
+    const topMark=new THREE.Mesh(new THREE.TorusGeometry(0.1725,0.0175,10,12,0.14),new THREE.MeshBasicMaterial({color:0xef4444}));
+    topMark.rotation.z=Math.PI/2-0.07;
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.052,0.056,0.028,20),new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.5}));
+    hub.rotation.x=Math.PI/2;
+    const spkMat=new THREE.MeshStandardMaterial({color:0x272a32,roughness:0.35,metalness:0.7});
+    const spkL=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.026,0.012),spkMat);spkL.position.set(-0.085,-0.012,0);spkL.rotation.z=0.14;
+    const spkR=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.026,0.012),spkMat);spkR.position.set(0.085,-0.012,0);spkR.rotation.z=-0.14;
+    const spkB=new THREE.Mesh(new THREE.BoxGeometry(0.028,0.12,0.012),spkMat);spkB.position.set(0,-0.085,0);
+    window._steerSpin.add(rim,topMark,hub,spkL,spkR,spkB);
+    steerWheel=window._steerSpin;
   }
   const meterGrp=new THREE.Group();
   meterGrp.position.set(-cd.w*0.184,cd.h*0.663,0.375);
@@ -1255,7 +1276,7 @@ const clk=new THREE.Clock();
   stA=THREE.MathUtils.lerp(stA,inp.steer*maxSteer,12*dt);
 
   fronts.forEach(p=>p.rotation.y=stA);wheels.forEach(w=>w.rotation.x+=(v*dt)/0.33);
-  if(steerWheel)steerWheel.rotation.z=wheelAng;
+  if(window._steerSpin)window._steerSpin.rotation.z=-wheelAng;
 
   const wheelBase=2.665;
   const gripLoss=THREE.MathUtils.clamp((kmh*Math.abs(stA)-10)/28,0,0.58);
