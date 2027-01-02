@@ -72,6 +72,14 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   .shPos{width:32px;height:32px;font-size:14px}
   #shKnob{left:2.5px;top:2.5px;width:35px;height:35px}
 }
+#turnWrap{position:fixed;bottom:238px;left:50%;transform:translateX(-50%);display:none;gap:14px;z-index:22}
+.turnBtn{width:46px;height:36px;border-radius:10px;background:rgba(15,18,26,.72);border:1.5px solid rgba(255,255,255,.35);color:rgba(255,255,255,.75);font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;touch-action:manipulation;transition:background .1s,border-color .1s,color .1s,box-shadow .1s}
+.turnBtn.on{background:rgba(255,145,0,.38);border-color:#ff9100;color:#ffb74d;box-shadow:0 0 12px rgba(255,145,0,.75)}
+#hazBtn.on{background:rgba(239,68,68,.42);border-color:#ff5252;color:#ff8a80;box-shadow:0 0 12px rgba(255,82,82,.75)}
+@media (orientation:landscape) and (max-height:500px){
+  #turnWrap{bottom:86px;gap:10px}
+  .turnBtn{width:40px;height:30px;font-size:14px}
+}
 </style>
 <script>window.addEventListener('error',e=>{const m=document.getElementById('loadMsg');if(m)m.textContent='エラー('+e.lineno+'行目): '+e.message;});</script>
 </head>
@@ -98,6 +106,11 @@ body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
       <div class="gtMt">MT</div>
     </div>
   </div>
+</div>
+<div id="turnWrap">
+  <button class="turnBtn" id="turnL">◀</button>
+  <button class="turnBtn" id="hazBtn">▲</button>
+  <button class="turnBtn" id="turnR">▶</button>
 </div>
 <div id="shiftWrap">
   <div id="shKnob"></div>
@@ -176,7 +189,7 @@ const wheels=[],fronts=[],bldgPolys=[],beacons=[],sigList=[],lampSprites=[];
 let steerWheel=null,lightOn=true,vm=0,timeMode=0,v=0,hd=0,stA=0,gameStarted=false;
 
 startBtn.onclick=()=>{gameStarted=true;titleScreen.style.opacity='0';setTimeout(()=>{titleScreen.style.display='none';},400);document.getElementById('hud').style.display='block';document.getElementById('topUi').style.display='flex';document.getElementById('ctrlUi').style.display='flex';document.getElementById('shiftWrap').style.display='flex';setShift('D');};
-
+startBtn.addEventListener('click',()=>{document.getElementById('turnWrap').style.display='flex';});
 function mkTex(w,h,fn,rx=1,ry=1){
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=THREE.SRGBColorSpace;return t;
@@ -841,6 +854,38 @@ const _dbgRear=new Array();
   revCore.position.set(cd.w*0.138,cd.h*0.394,cd.minZ+0.010);
   revCore.rotation.y=Math.PI;
   revGrp.add(revBox,revCore);
+  const turnTex=mkTex(64,64,(g,w,h)=>{
+    const grd=g.createRadialGradient(w/2,h/2,1,w/2,h/2,w/2);
+    grd.addColorStop(0,'rgba(255,215,90,1.0)');
+    grd.addColorStop(0.28,'rgba(255,140,0,0.88)');
+    grd.addColorStop(0.65,'rgba(255,100,0,0.28)');
+    grd.addColorStop(1,'rgba(255,80,0,0)');
+    g.fillStyle=grd;g.fillRect(0,0,w,h);
+  });
+  const turnLGrp=new THREE.Group(),turnRGrp=new THREE.Group();
+  turnLGrp.visible=false;turnRGrp.visible=false;
+  body.add(turnLGrp,turnRGrp);
+  window._turnLGrp=turnLGrp;window._turnRGrp=turnRGrp;
+
+  const mkTurnLamp=(grp,x,y,z,ry,sx,sy,gs)=>{
+    const core=new THREE.Mesh(
+      new THREE.PlaneGeometry(sx,sy),
+      new THREE.MeshBasicMaterial({color:0xffaa00,transparent:true,opacity:0.9,toneMapped:false,depthWrite:false})
+    );
+    core.position.set(x,y,z);core.rotation.y=ry;
+    const sp=new THREE.Sprite(
+      new THREE.SpriteMaterial({map:turnTex,color:0xff9800,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})
+    );
+    sp.position.set(x+Math.sin(ry)*0.015,y,z+Math.cos(ry)*0.015);
+    sp.scale.set(gs,gs,1);
+    grp.add(core,sp);
+  };
+  mkTurnLamp(turnLGrp, cd.w*0.335, cd.h*0.345, cd.maxZ-0.11, 0.22, cd.w*0.075, cd.h*0.028, 0.34);
+  mkTurnLamp(turnLGrp, cd.w*0.492, cd.h*0.475, cd.maxZ*0.34, Math.PI/2, 0.045, 0.022, 0.16);
+  mkTurnLamp(turnLGrp, cd.w*0.388, cd.h*0.585, cd.minZ+0.08, Math.PI-0.25, cd.w*0.045, cd.h*0.032, 0.30);
+  mkTurnLamp(turnRGrp, -cd.w*0.335, cd.h*0.345, cd.maxZ-0.11, -0.22, cd.w*0.075, cd.h*0.028, 0.34);
+  mkTurnLamp(turnRGrp, -cd.w*0.492, cd.h*0.475, cd.maxZ*0.34, -Math.PI/2, 0.045, 0.022, 0.16);
+  mkTurnLamp(turnRGrp, -cd.w*0.388, cd.h*0.585, cd.minZ+0.08, Math.PI+0.25, cd.w*0.045, cd.h*0.032, 0.30);
   // 2枚目実車再現：繊細な光の筋＋ヘッドライト表面への密着配置
   headFlareGrp.clear();
   const starTex=mkTex(128,128,(g,w,h)=>{
@@ -936,6 +981,35 @@ shiftWrap.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation
 shiftWrap.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===shTouchId)handleShiftTouch(t);},{passive:false});
 const endShift=e=>{for(const t of e.changedTouches)if(t.identifier===shTouchId){shTouchId=null;shiftWrap.classList.remove('open');}};
 shiftWrap.addEventListener('touchend',endShift);shiftWrap.addEventListener('touchcancel',endShift);
+let turnMode=0,turnTimer=0,turnBlinkOn=false,turnArmed=false,turnAudioCtx=null;
+const playRelayClick=(isOn)=>{
+  try{
+    if(!turnAudioCtx)turnAudioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    if(turnAudioCtx.state==='suspended')turnAudioCtx.resume();
+    const t=turnAudioCtx.currentTime;
+    const osc=turnAudioCtx.createOscillator(),gain=turnAudioCtx.createGain();
+    osc.type='triangle';
+    osc.frequency.setValueAtTime(isOn?1150:880,t);
+    osc.frequency.exponentialRampToValueAtTime(160,t+0.018);
+    gain.gain.setValueAtTime(0.16,t);
+    gain.gain.exponentialRampToValueAtTime(0.001,t+0.022);
+    osc.connect(gain);gain.connect(turnAudioCtx.destination);
+    osc.start(t);osc.stop(t+0.024);
+  }catch(e){}
+};
+const turnLBtn=document.getElementById('turnL'),hazBtn=document.getElementById('hazBtn'),turnRBtn=document.getElementById('turnR');
+const setTurnMode=(m)=>{
+  turnMode=(turnMode===m)?0:m;
+  turnTimer=0;turnArmed=false;
+  turnBlinkOn=(turnMode!==0);
+  if(turnMode!==0)playRelayClick(true);
+  turnLBtn.classList.toggle('on',turnMode===1);
+  turnRBtn.classList.toggle('on',turnMode===2);
+  hazBtn.classList.toggle('on',turnMode===3);
+};
+turnLBtn.onclick=()=>setTurnMode(1);
+turnRBtn.onclick=()=>setTurnMode(2);
+hazBtn.onclick=()=>setTurnMode(3);
 const clk=new THREE.Clock();
 (function loop(){
   requestAnimationFrame(loop);
@@ -1048,6 +1122,26 @@ const clk=new THREE.Clock();
     }
   });
   if(window._revLampGrp)window._revLampGrp.visible=(shiftMode==='R');
+  if(turnMode!==0){
+    turnTimer+=dt;
+    if(turnTimer>=0.38){
+      turnTimer-=0.38;
+      turnBlinkOn=!turnBlinkOn;
+      playRelayClick(turnBlinkOn);
+    }
+    if(turnMode===1||turnMode===2){
+      const dirSign=(turnMode===1)?1:-1;
+      if(wheelAng*dirSign>0.85)turnArmed=true;
+      if(turnArmed && wheelAng*dirSign<0.22)setTurnMode(0);
+    }
+  }else{
+    turnBlinkOn=false;
+  }
+  turnLBtn.classList.toggle('on',(turnMode===1||turnMode===3)&&turnBlinkOn);
+  turnRBtn.classList.toggle('on',(turnMode===2||turnMode===3)&&turnBlinkOn);
+  hazBtn.classList.toggle('on',turnMode===3&&turnBlinkOn);
+  if(window._turnLGrp)window._turnLGrp.visible=turnBlinkOn&&(turnMode===1||turnMode===3);
+  if(window._turnRGrp)window._turnRGrp.visible=turnBlinkOn&&(turnMode===2||turnMode===3);
   if(window._headMats)window._headMats.forEach(mt=>{
     mt.emissiveIntensity=1.0;
     if(mt.userData.uHead){
