@@ -751,7 +751,7 @@ const _dbgRear=new Array();
       const matNames=mats.map(mt=>mt.name||'').join(' ');
       const nm=(o.name+' '+matNames).toLowerCase();
 
-      // 1. リア側の全対象メッシュ（テール4灯リング＋ハイマウント＋バックランプ＋リア丸型ウィンカー）
+      // 1. リア側の全対象メッシュ（テール4灯リング＋ハイマウント＋バックランプ＋リアル質感リアウィンカー）
       if(wb.min.z<cd.minZ+1.1 && wb.max.y>cd.h*0.20 && !/mirror|exhaust|plate|logo|emblem/.test(nm)){
         const cloned=mats.map(mt=>{
           const c=mt.clone();
@@ -765,21 +765,21 @@ const _dbgRear=new Array();
           const cxOut=(cd.w*0.338).toFixed(3),cyOut=(cd.h*0.628).toFixed(3);
           const cxIn=(cd.w*0.236).toFixed(3),cyIn=(cd.h*0.606).toFixed(3);
           const rOut=(cd.w*0.044).toFixed(3),rIn=(cd.w*0.032).toFixed(3);
-          const rTurn=(cd.w*0.023).toFixed(3);
+          const rTurn=(cd.w*0.025).toFixed(3);
           const tailMaxZ=(cd.minZ+0.42).toFixed(3);
           const hiX=(cd.w*0.042).toFixed(3);
           const yT1=(cd.h*0.702).toFixed(3),yT2=(cd.h*0.714).toFixed(3),zT=(cd.minZ+0.15).toFixed(3);
           const yR1=(cd.h*0.895).toFixed(3),yR2=(cd.h*0.950).toFixed(3),zR1=(cd.minZ+0.45).toFixed(3),zR2=(cd.minZ+0.85).toFixed(3);
           const revX=(-cd.w*0.182).toFixed(3),revY=(cd.h*0.335).toFixed(3),revMaxZ=(cd.minZ+0.45).toFixed(3);
 
-          c.customProgramCacheKey=()=>'r34_rear_all_v7';
+          c.customProgramCacheKey=()=>'r34_rear_all_v8';
           c.onBeforeCompile=s=>{
             s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform mat4 uToBody;');
             s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLocalBodyPos=(uToBody*vec4(position,1.0)).xyz;');
             s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLocalBodyPos;\nuniform float uTailPow;\nuniform float uHiPow;\nuniform float uRevPow;\nuniform float uTurnL;\nuniform float uTurnR;');
             s.fragmentShader=s.fragmentShader.replace(
               '#include <emissivemap_fragment>',
-              '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cyOut+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cyIn+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep(0.018,0.005,min(d1,d2)):0.0;\nfloat dTurnIn=length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cyIn+'));\nfloat rTurnMask=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep('+rTurn+',0.008,dTurnIn):0.0;\nfloat rTurnSide=(vLocalBodyPos.x>0.0)?uTurnL:uTurnR;\nbool inTrunkHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yT1+' && vLocalBodyPos.y<'+yT2+' && vLocalBodyPos.z<'+zT+');\nbool inRoofHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yR1+' && vLocalBodyPos.y<'+yR2+' && vLocalBodyPos.z>'+zR1+' && vLocalBodyPos.z<'+zR2+');\nfloat hi=(inTrunkHi||inRoofHi)?1.0:0.0;\nvec2 pRev=vec2(vLocalBodyPos.x-('+revX+'),vLocalBodyPos.y-'+revY+');\nvec2 qRev=abs(vec2(pRev.x*0.38,pRev.y*1.45))-vec2(0.026,0.013);\nfloat dRevBox=length(max(qRev,0.0))+min(max(qRev.x,qRev.y),0.0)+0.026;\nfloat dRevCore=length(vec2(pRev.x*0.65,pRev.y*1.35));\nfloat revMask=(vLocalBodyPos.z<'+revMaxZ+' && vLocalBodyPos.x<0.0)?(pow(smoothstep(0.036,0.004,dRevCore),1.5)*1.8 + smoothstep(0.048,0.014,dRevBox)*1.1):0.0;\ntotalEmissiveRadiance = vec3(1.0,0.08,0.08)*(ring*uTailPow + hi*uHiPow) + vec3(1.0,0.94,0.78)*(revMask*uRevPow) + vec3(1.0,0.48,0.02)*(rTurnMask*rTurnSide);'
+              '#include <emissivemap_fragment>\nfloat d1=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxOut+',vLocalBodyPos.y-'+cyOut+'))-'+rOut+');\nfloat d2=abs(length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cyIn+'))-'+rIn+');\nfloat ring=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep(0.018,0.005,min(d1,d2)):0.0;\nfloat dTurnIn=length(vec2(abs(vLocalBodyPos.x)-'+cxIn+',vLocalBodyPos.y-'+cyIn+'));\nfloat rTurnCore=(vLocalBodyPos.z<'+tailMaxZ+')?pow(smoothstep(0.013,0.002,dTurnIn),1.8)*2.4:0.0;\nfloat rTurnLens=(vLocalBodyPos.z<'+tailMaxZ+')?smoothstep('+rTurn+',0.006,dTurnIn)*1.15:0.0;\nfloat rTurnSide=(vLocalBodyPos.x>0.0)?uTurnL:uTurnR;\nvec3 rTurnCol=(vec3(1.0,0.82,0.35)*rTurnCore + vec3(1.0,0.38,0.0)*rTurnLens)*rTurnSide;\nbool inTrunkHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yT1+' && vLocalBodyPos.y<'+yT2+' && vLocalBodyPos.z<'+zT+');\nbool inRoofHi=(abs(vLocalBodyPos.x)<'+hiX+' && vLocalBodyPos.y>'+yR1+' && vLocalBodyPos.y<'+yR2+' && vLocalBodyPos.z>'+zR1+' && vLocalBodyPos.z<'+zR2+');\nfloat hi=(inTrunkHi||inRoofHi)?1.0:0.0;\nvec2 pRev=vec2(vLocalBodyPos.x-('+revX+'),vLocalBodyPos.y-'+revY+');\nvec2 qRev=abs(vec2(pRev.x*0.38,pRev.y*1.45))-vec2(0.026,0.013);\nfloat dRevBox=length(max(qRev,0.0))+min(max(qRev.x,qRev.y),0.0)+0.026;\nfloat dRevCore=length(vec2(pRev.x*0.65,pRev.y*1.35));\nfloat revMask=(vLocalBodyPos.z<'+revMaxZ+' && vLocalBodyPos.x<0.0)?(pow(smoothstep(0.036,0.004,dRevCore),1.5)*1.8 + smoothstep(0.048,0.014,dRevBox)*1.1):0.0;\ntotalEmissiveRadiance = vec3(1.0,0.08,0.08)*(ring*uTailPow + hi*uHiPow) + vec3(1.0,0.94,0.78)*(revMask*uRevPow) + rTurnCol;'
             );
             s.uniforms.uToBody={value:toBody};
             s.uniforms.uTailPow={value:1.0};
@@ -796,8 +796,8 @@ const _dbgRear=new Array();
         o.material=Array.isArray(o.material)?cloned:cloned[0];
       }
 
-      // 2. フロント＆サイドフェンダー（ヘッドライト＋バンパーウィンカー＋サイドマーカー）
-      if(wb.max.z>cd.maxZ*0.18 && wb.max.y>cd.h*0.24 && wb.min.y<cd.h*0.68 && !/mirror|exhaust|plate|logo|emblem|tire|wheel|brake/.test(nm)){
+      // 2. フロント＆サイドフェンダー（ヘッドライト＋バルブ芯付きバンパーウィンカー＋サイドマーカー）
+      if(wb.max.z>-0.5 && wb.max.y>cd.h*0.20 && wb.min.y<cd.h*0.72 && !/mirror|exhaust|plate|logo|emblem|tire|wheel|brake/.test(nm)){
         const cloned=mats.map(mt=>{
           const c=mt.clone();
           c.emissive=new THREE.Color(0xffffff);
@@ -809,17 +809,17 @@ const _dbgRear=new Array();
           const hyPos=(cd.h*0.484).toFixed(3);
           const hyLow=(cd.h*0.480).toFixed(3);
           const hyHigh=(cd.h*0.474).toFixed(3);
-          const fTurnX=(cd.w*0.328).toFixed(3),fTurnY=(cd.h*0.332).toFixed(3),fTurnZ=(cd.maxZ-0.30).toFixed(3);
-          const sTurnX=(cd.w*0.440).toFixed(3),sTurnY=(cd.h*0.502).toFixed(3),sTurnZ=(cd.maxZ*0.365).toFixed(3);
+          const fTurnX=(cd.w*0.328).toFixed(3),fTurnY=(cd.h*0.332).toFixed(3),fTurnZ=(cd.maxZ-0.35).toFixed(3);
+          const sTurnX=(cd.w*0.420).toFixed(3),sTurnY=(cd.h*0.502).toFixed(3),sTurnZ=(cd.maxZ*0.365).toFixed(3);
 
-          c.customProgramCacheKey=()=>'r34_head_real_v15';
+          c.customProgramCacheKey=()=>'r34_head_real_v16';
           c.onBeforeCompile=s=>{
             s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nvarying vec3 vHeadNorm;\nuniform mat4 uToBodyHead;');
             s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHeadPos=(uToBodyHead*vec4(position,1.0)).xyz;\nvHeadNorm=normalize(mat3(uToBodyHead)*normal);');
             s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vHeadPos;\nvarying vec3 vHeadNorm;\nuniform float uLowPow;\nuniform float uHighPow;\nuniform float uTurnL;\nuniform float uTurnR;');
             s.fragmentShader=s.fragmentShader.replace(
               '#include <emissivemap_fragment>',
-              '#include <emissivemap_fragment>\nvec3 headCol=vec3(0.0);\nfloat ax=abs(vHeadPos.x);\nfloat turnSide=(vHeadPos.x>0.0)?uTurnL:uTurnR;\nfloat curveZ='+(cd.maxZ-0.02).toFixed(3)+' - pow(max(0.0,ax-'+(cd.w*0.22).toFixed(3)+'),1.6)*1.4;\nif(vHeadPos.z>curveZ-0.14 && vHeadPos.z<curveZ+0.04 && vHeadNorm.z>0.25){\n  vec2 pPos=vec2((ax-'+hxPos+')*1.1,vHeadPos.y-'+hyPos+');\n  float dPos=length(pPos);\n  float flutePos=0.72+0.28*sin(pPos.x*420.0)*cos(pPos.y*420.0);\n  float corePos=pow(smoothstep(0.012,0.001,dPos),2.2)*2.6;\n  float refPos=smoothstep(0.026,0.008,dPos)*flutePos*0.65;\n  vec2 pLow=vec2(ax-'+hxLow+',vHeadPos.y-'+hyLow+');\n  float dLowCore=length(vec2((pLow.x+0.008)*0.9,pLow.y*1.1));\n  vec2 qLow=abs(vec2(pLow.x*0.68,pLow.y*1.18))-vec2(0.018,0.014);\n  float dLowBox=length(max(qLow,0.0))+min(max(qLow.x,qLow.y),0.0)+0.018;\n  float fluteLow=0.68+0.32*abs(sin(pLow.x*260.0))*(0.8+0.2*cos(pLow.y*180.0));\n  float coreLow=pow(smoothstep(0.024,0.002,dLowCore),2.4)*3.4;\n  float refLow=smoothstep(0.048,0.012,dLowBox)*fluteLow*0.88;\n  vec2 pHigh=vec2(ax-'+hxHigh+',vHeadPos.y-'+hyHigh+');\n  float dHighCore=length(vec2((pHigh.x-0.012)*1.0,pHigh.y*1.05));\n  vec2 qHigh=abs(vec2(pHigh.x*0.84,pHigh.y*1.12))-vec2(0.018,0.016);\n  float dHighBox=length(max(qHigh,0.0))+min(max(qHigh.x,qHigh.y),0.0)+0.018;\n  float fluteHigh=0.72+0.28*abs(sin(pHigh.x*220.0));\n  float coreHigh=pow(smoothstep(0.020,0.002,dHighCore),2.5)*3.8;\n  float refHigh=smoothstep(0.042,0.012,dHighBox)*fluteHigh*0.78;\n  vec3 colLow=((corePos+refPos)*vec3(0.88,0.94,1.0) + (coreLow+refLow)*vec3(0.74,0.88,1.0))*uLowPow;\n  vec3 colHigh=(coreHigh*vec3(1.0,0.99,0.96) + refHigh*vec3(0.92,0.95,1.0))*uHighPow;\n  headCol=colLow+colHigh;\n}\nif(vHeadPos.z>'+fTurnZ+' && vHeadNorm.z>0.2){\n  vec2 qFT=abs(vec2(ax-'+fTurnX+',vHeadPos.y-'+fTurnY+'))-vec2(0.052,0.020);\n  float dFT=length(max(qFT,0.0))+min(max(qFT.x,qFT.y),0.0);\n  headCol+=vec3(1.0,0.52,0.02)*(smoothstep(0.010,0.0,dFT)*turnSide);\n}\nif(ax>'+sTurnX+' && abs(vHeadNorm.x)>0.5){\n  vec2 qST=abs(vec2(vHeadPos.z-'+sTurnZ+',vHeadPos.y-'+sTurnY+'))-vec2(0.026,0.011);\n  float dST=length(max(qST,0.0))+min(max(qST.x,qST.y),0.0);\n  headCol+=vec3(1.0,0.52,0.02)*(smoothstep(0.007,0.0,dST)*turnSide);\n}\ntotalEmissiveRadiance = headCol;'
+              '#include <emissivemap_fragment>\nvec3 headCol=vec3(0.0);\nfloat ax=abs(vHeadPos.x);\nfloat turnSide=(vHeadPos.x>0.0)?uTurnL:uTurnR;\nfloat curveZ='+(cd.maxZ-0.02).toFixed(3)+' - pow(max(0.0,ax-'+(cd.w*0.22).toFixed(3)+'),1.6)*1.4;\nif(vHeadPos.z>curveZ-0.14 && vHeadPos.z<curveZ+0.04 && vHeadNorm.z>0.25){\n  vec2 pPos=vec2((ax-'+hxPos+')*1.1,vHeadPos.y-'+hyPos+');\n  float dPos=length(pPos);\n  float flutePos=0.72+0.28*sin(pPos.x*420.0)*cos(pPos.y*420.0);\n  float corePos=pow(smoothstep(0.012,0.001,dPos),2.2)*2.6;\n  float refPos=smoothstep(0.026,0.008,dPos)*flutePos*0.65;\n  vec2 pLow=vec2(ax-'+hxLow+',vHeadPos.y-'+hyLow+');\n  float dLowCore=length(vec2((pLow.x+0.008)*0.9,pLow.y*1.1));\n  vec2 qLow=abs(vec2(pLow.x*0.68,pLow.y*1.18))-vec2(0.018,0.014);\n  float dLowBox=length(max(qLow,0.0))+min(max(qLow.x,qLow.y),0.0)+0.018;\n  float fluteLow=0.68+0.32*abs(sin(pLow.x*260.0))*(0.8+0.2*cos(pLow.y*180.0));\n  float coreLow=pow(smoothstep(0.024,0.002,dLowCore),2.4)*3.4;\n  float refLow=smoothstep(0.048,0.012,dLowBox)*fluteLow*0.88;\n  vec2 pHigh=vec2(ax-'+hxHigh+',vHeadPos.y-'+hyHigh+');\n  float dHighCore=length(vec2((pHigh.x-0.012)*1.0,pHigh.y*1.05));\n  vec2 qHigh=abs(vec2(pHigh.x*0.84,pHigh.y*1.12))-vec2(0.018,0.016);\n  float dHighBox=length(max(qHigh,0.0))+min(max(qHigh.x,qHigh.y),0.0)+0.018;\n  float fluteHigh=0.72+0.28*abs(sin(pHigh.x*220.0));\n  float coreHigh=pow(smoothstep(0.020,0.002,dHighCore),2.5)*3.8;\n  float refHigh=smoothstep(0.042,0.012,dHighBox)*fluteHigh*0.78;\n  vec3 colLow=((corePos+refPos)*vec3(0.88,0.94,1.0) + (coreLow+refLow)*vec3(0.74,0.88,1.0))*uLowPow;\n  vec3 colHigh=(coreHigh*vec3(1.0,0.99,0.96) + refHigh*vec3(0.92,0.95,1.0))*uHighPow;\n  headCol=colLow+colHigh;\n}\nif(vHeadPos.z>'+fTurnZ+' && vHeadNorm.z>0.15){\n  vec2 pFT=vec2(ax-'+fTurnX+',vHeadPos.y-'+fTurnY+');\n  vec2 qFT=abs(pFT)-vec2(0.048,0.022);\n  float dFT=length(max(qFT,0.0))+min(max(qFT.x,qFT.y),0.0);\n  float coreFT=pow(smoothstep(0.024,0.002,length(vec2(pFT.x*0.75,pFT.y*1.3))),2.0)*2.5;\n  float fluteFT=0.78+0.22*sin(pFT.x*240.0);\n  float lensFT=smoothstep(0.012,0.0,dFT)*fluteFT*1.15;\n  headCol+=(vec3(1.0,0.85,0.38)*coreFT + vec3(1.0,0.42,0.0)*lensFT)*turnSide;\n}\nif(ax>'+sTurnX+' && abs(vHeadNorm.x)>0.35){\n  vec2 pST=vec2(vHeadPos.z-'+sTurnZ+',vHeadPos.y-'+sTurnY+');\n  vec2 qST=abs(pST)-vec2(0.028,0.013);\n  float dST=length(max(qST,0.0))+min(max(qST.x,qST.y),0.0);\n  float coreST=pow(smoothstep(0.015,0.002,length(vec2(pST.x*0.7,pST.y*1.4))),2.0)*2.6;\n  float lensST=smoothstep(0.009,0.0,dST)*1.2;\n  headCol+=(vec3(1.0,0.85,0.38)*coreST + vec3(1.0,0.42,0.0)*lensST)*turnSide;\n}\ntotalEmissiveRadiance = headCol;'
             );
             s.uniforms.uToBodyHead={value:toBodyHead};
             s.uniforms.uLowPow={value:1.6};
@@ -833,12 +833,6 @@ const _dbgRear=new Array();
         });
         o.material=Array.isArray(o.material)?cloned:cloned[0];
       }
-    }
-    const n=o.name.toLowerCase();
-    if(/steer|cockpit_wheel|handwheel/.test(n))sNodes.push(o);
-    else if(/wheel|tire|tyre|rim|brake|disc|caliper/.test(n)){
-      const wb=new THREE.Box3().setFromObject(o);
-      if(!wb.isEmpty()){const wsz=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());if(Math.abs(wc.x)>cd.w*0.25&&wsz.y>0.3&&wsz.y<1.0)wNodes.push(o);}
     }
   });
   // R34日本仕様：リアバンパー左側（ナンバー横）バックランプの実体発光ユニット
@@ -858,6 +852,14 @@ const _dbgRear=new Array();
   revBox.rotation.y=Math.PI;
   const revCoreMat=new THREE.MeshBasicMaterial({map:revTex,color:0xfff6dc,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
   const revCore=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.072,cd.h*0.032),revCoreMat);
+    revCore.rotation.y=Math.PI;
+  revGrp.add(revBox,revCore);
+  const tLightFL=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightFL.position.set(cd.w*0.52,0.42,cd.maxZ-0.1);
+  const tLightRL=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightRL.position.set(cd.w*0.52,0.55,cd.minZ+0.1);
+  const tLightFR=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightFR.position.set(-cd.w*0.52,0.42,cd.maxZ-0.1);
+  const tLightRR=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightRR.position.set(-cd.w*0.52,0.55,cd.minZ+0.1);
+  body.add(tLightFL,tLightRL,tLightFR,tLightRR);
+  window._turnLights={L:[tLightFL,tLightRL],R:[tLightFR,tLightRR]};
   // 2枚目実車再現：繊細な光の筋＋ヘッドライト表面への密着配置
   headFlareGrp.clear();
   const starTex=mkTex(128,128,(g,w,h)=>{
@@ -1114,6 +1116,11 @@ const clk=new THREE.Clock();
   hazBtn.classList.toggle('on',turnMode===3&&turnBlinkOn);
   const tPowL=(turnBlinkOn&&(turnMode===1||turnMode===3))?2.8:0.0;
   const tPowR=(turnBlinkOn&&(turnMode===2||turnMode===3))?2.8:0.0;
+    if(window._turnLights){
+    const lInt=(tPowL>0)?3.6:0.0,rInt=(tPowR>0)?3.6:0.0;
+    window._turnLights.L.forEach(l=>l.intensity=lInt);
+    window._turnLights.R.forEach(l=>l.intensity=rInt);
+  }
   if(window._rearMats)window._rearMats.forEach(mt=>{if(mt.userData.uTail){mt.userData.uTail.uTurnL.value=tPowL;mt.userData.uTail.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{if(mt.userData.uHead){mt.userData.uHead.uTurnL.value=tPowL;mt.userData.uHead.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{
