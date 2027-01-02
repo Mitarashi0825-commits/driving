@@ -1349,7 +1349,8 @@ const clk=new THREE.Clock();
   }
   if(window._winMats)window._winMats.forEach(gm=>{gm.opacity=(vm===2)?0.03:(gm.userData.origOp||0.14);});
   if(window._cabinLights){
-    const cPow=(vm===2)?(isNight?0.55:2.2):(isNight?0.35:0.9);
+    const nightMode=tb.textContent.includes('夜景');
+    const cPow=(vm===2)?(nightMode?0.55:2.2):(nightMode?0.35:0.9);
     window._cabinLights[0].intensity=cPow;
     window._cabinLights[1].intensity=cPow*0.75;
   }
