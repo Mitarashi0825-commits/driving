@@ -846,7 +846,7 @@ const _dbgRear=new Array();
     grd.addColorStop(1,'rgba(255,200,140,0)');
     g.fillStyle=grd;g.fillRect(0,0,w,h);
   });
-  const revBoxMat=new THREE.MeshBasicMaterial({color:0xfff2d2,transparent:true,opacity:0.32,toneMapped:false,depthWrite:false});
+  const revBoxMat=new THREE.MeshBasicMaterial({color:0xfff2d2,transparent:true,opacity:0.22,toneMapped:false,depthWrite:false});
   const revBox=new THREE.Mesh(new THREE.PlaneGeometry(cd.w*0.056,cd.h*0.020),revBoxMat);
   revBox.position.set(cd.w*0.138,cd.h*0.394,cd.minZ+0.018);
   revBox.rotation.y=Math.PI;
@@ -983,9 +983,13 @@ const setTurnMode=(m)=>{
   turnRBtn.classList.toggle('on',turnMode===2);
   hazBtn.classList.toggle('on',turnMode===3);
 };
-turnLBtn.onclick=()=>setTurnMode(1);
-turnRBtn.onclick=()=>setTurnMode(2);
-hazBtn.onclick=()=>setTurnMode(3);
+const bindTurnBtn=(btn,m)=>{
+  btn.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();setTurnMode(m);},{passive:false});
+  btn.addEventListener('click',e=>{if(e.detail>0)setTurnMode(m);});
+};
+bindTurnBtn(turnLBtn,1);
+bindTurnBtn(turnRBtn,2);
+bindTurnBtn(hazBtn,3);
 const clk=new THREE.Clock();
 (function loop(){
   requestAnimationFrame(loop);
