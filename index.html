@@ -944,6 +944,45 @@ const _dbgRear=new Array();
     const lc=p.worldToLocal(sc2.clone()),piv=new THREE.Group();piv.position.copy(lc);piv.rotation.x=-0.38;p.add(piv);
     p.remove(rs);rs.position.sub(lc);piv.add(rs);steerWheel=piv;
   }
+  // R34内装メーター針（左：スピードメーター、右：タコメーター）のセットアップ
+  const meterGrp=new THREE.Group();body.add(meterGrp);
+  window._meterNeedles={spd:null,rpm:null,grp:meterGrp,baseAng:0.75*Math.PI,sweep:1.45*Math.PI};
+  const foundNeedles=[];
+  m.traverse(o=>{
+    if(o.isMesh&&/needle|pointer|hand/i.test(o.name)&&!/clock/i.test(o.name))foundNeedles.push(o);
+  });
+  if(foundNeedles.length>=2){
+    foundNeedles.sort((a,b)=>{
+      const ax=new THREE.Box3().setFromObject(a).getCenter(new THREE.Vector3()).x;
+      const bx=new THREE.Box3().setFromObject(b).getCenter(new THREE.Vector3()).x;
+      return ax-bx;
+    });
+    const wrapNeedle=o=>{
+      const nb=new THREE.Box3().setFromObject(o),nc=nb.getCenter(new THREE.Vector3()),p=o.parent;
+      const lc=p.worldToLocal(nc.clone()),piv=new THREE.Group();piv.position.copy(lc);p.add(piv);
+      p.remove(o);o.position.sub(lc);piv.add(o);return piv;
+    };
+    window._meterNeedles.spd=wrapNeedle(foundNeedles[0]);
+    window._meterNeedles.rpm=wrapNeedle(foundNeedles[foundNeedles.length-1]);
+  }else{
+    const mkNeedle=(x,y,z,len)=>{
+      const piv=new THREE.Group();piv.position.set(x,y,z);piv.rotation.x=-0.32;
+      const bar=new THREE.Mesh(
+        new THREE.BoxGeometry(0.0035,len,0.002),
+        new THREE.MeshBasicMaterial({color:0xff2a2a,toneMapped:false})
+      );
+      bar.position.y=len*0.42;
+      const cap=new THREE.Mesh(
+        new THREE.CylinderGeometry(0.007,0.007,0.003,12),
+        new THREE.MeshBasicMaterial({color:0x1e293b})
+      );
+      cap.rotation.x=Math.PI/2;
+      piv.add(bar,cap);meterGrp.add(piv);return piv;
+    };
+    const mx=-cd.w*0.184,my=cd.h*0.648,mz=0.36;
+    window._meterNeedles.spd=mkNeedle(mx-0.068,my,mz,0.044);
+    window._meterNeedles.rpm=mkNeedle(mx+0.068,my,mz,0.046);
+  }
 ms.style.whiteSpace='pre-wrap';ms.textContent=_dbgRear.join('\n');
   syncLight();
   carReady=true;checkReady();
@@ -1216,8 +1255,8 @@ const clk=new THREE.Clock();
     }
     tachoSvg.innerHTML=s;
   }
-  if(gameStarted && vm!==2){
-    tachoWrap.style.display='block';
+  if(gameStarted){
+    tachoWrap.style.display=(vm!==2)?'block':'none';
     const gearMaxSpd=[0,58,96,134,172,215,275];
     let gear=1;
     if(shiftMode==='P')gear=-2;
@@ -1274,6 +1313,14 @@ const clk=new THREE.Clock();
     gEl.style.color=(isRev&&revFlash)?'#38bdf8':gear===-1?'#ef4444':gear===-2?'#facc15':'#ffffff';
     document.getElementById('gtSpd').textContent=Math.abs(Math.round(v*3.6));
     document.getElementById('gtRpm').textContent=rpm+' RPM';
+      if(window._meterNeedles){
+      const mn=window._meterNeedles;
+      mn.grp.visible=(vm===2);
+      const spdRatioN=THREE.MathUtils.clamp(kmh/260,0,1);
+      const rpmRatioN=THREE.MathUtils.clamp(rpm/10000,0,1);
+      if(mn.spd)mn.spd.rotation.z=mn.baseAng-spdRatioN*mn.sweep;
+      if(mn.rpm)mn.rpm.rotation.z=mn.baseAng-rpmRatioN*mn.sweep;
+    }
   }else{
     tachoWrap.style.display='none';
   }
