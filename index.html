@@ -735,7 +735,6 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
 const _dbgRear=new Array();
   m.traverse(o=>{
     if(o.isMesh&&o.material){
-    if(o.isMesh&&o.material){
       const nmGlass=(o.name+' '+(o.material.name||'')).toLowerCase();
       if(/glass|window|windshield|windscreen|visor/.test(nmGlass)&&!/light|lamp|head|tail|turn|blink|mirror/.test(nmGlass)){
         const gmats=Array.isArray(o.material)?o.material:[o.material];
