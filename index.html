@@ -1219,12 +1219,13 @@ const clk=new THREE.Clock();
     if(v<-0.2){
       v=Math.min(0,v+19.5*inp.g*dt);
     }else{
-      let turbo=1.08;
-      if(kmh<35)turbo=0.76;
-      else if(kmh>155)turbo=0.62;
-      else if(kmh>115)turbo=0.85;
-      const drag=0.0017*v*Math.abs(v);
-      v=Math.max(0,v)+(8.6*turbo*inp.g-drag)*dt;
+      let turbo=1.12;
+      if(kmh<35)turbo=0.80;
+      else if(kmh>220)turbo=0.88;
+      else if(kmh>150)turbo=0.98;
+      else if(kmh>100)turbo=1.06;
+      const drag=0.00145*v*Math.abs(v);
+      v=Math.max(0,v)+(9.2*turbo*inp.g-drag)*dt;
     }
   }else if(inp.g>0.02 && shiftMode==='R'){
     if(v>0.2){
@@ -1234,10 +1235,10 @@ const clk=new THREE.Clock();
       v=Math.min(0,v)-(6.8*inp.g+drag)*dt;
     }
   }else{
-    const rollRes=(0.55+0.0018*v*v)*Math.sign(v);
+    const rollRes=(0.55+0.0014*v*v)*Math.sign(v);
     v=Math.abs(v)<0.08?0:v-rollRes*dt;
   }
-  v=THREE.MathUtils.clamp(v,-11.5,51.5);
+  v=THREE.MathUtils.clamp(v,-11.5,75.5);
 
   const spdRatio=THREE.MathUtils.clamp(kmh/150,0,1);
   const maxSteer=THREE.MathUtils.lerp(0.34,0.065,Math.pow(spdRatio,0.75));
