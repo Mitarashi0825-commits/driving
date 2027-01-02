@@ -1129,8 +1129,8 @@ const clk=new THREE.Clock();
   }
   bLt.position.set(0,0.38,cd.minZ-0.42);
   bLt.distance=5.2;bLt.decay=1.8;bLt.color.setHex(0xff1111);
-  bLt.intensity=(inp.b>0.05)?(1.8*inp.b):lightOn?0.35:0.0;
-  if(window._revLight)window._revLight.intensity=(shiftMode==='R')?1.3:0.0;
+  bLt.intensity=(inp.b>0.05)?(2.6*inp.b):lightOn?0.55:0.0;
+  if(window._revLight)window._revLight.intensity=(shiftMode==='R')?0.65:0.0;
   if(window._rearMats)window._rearMats.forEach(mt=>{if(mt.userData.uTail){mt.userData.uTail.uTurnL.value=tPowL;mt.userData.uTail.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{if(mt.userData.uHead){mt.userData.uHead.uTurnL.value=tPowL;mt.userData.uHead.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{
