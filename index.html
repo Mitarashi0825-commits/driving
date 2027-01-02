@@ -1313,13 +1313,22 @@ const clk=new THREE.Clock();
     gEl.style.color=(isRev&&revFlash)?'#38bdf8':gear===-1?'#ef4444':gear===-2?'#facc15':'#ffffff';
     document.getElementById('gtSpd').textContent=Math.abs(Math.round(v*3.6));
     document.getElementById('gtRpm').textContent=rpm+' RPM';
-      if(window._meterNeedles){
+    if(window._meterNeedles){
       const mn=window._meterNeedles;
       mn.grp.visible=(vm===2);
-      const spdRatioN=THREE.MathUtils.clamp(kmh/260,0,1);
-      const rpmRatioN=THREE.MathUtils.clamp(rpm/10000,0,1);
-      if(mn.spd)mn.spd.rotation.z=mn.baseAng-spdRatioN*mn.sweep;
-      if(mn.rpm)mn.rpm.rotation.z=mn.baseAng-rpmRatioN*mn.sweep;
+      if(vm===2){
+        const k=shiftMode+'_'+lightOn;
+        if(mn.lastKey!==k){mn.lastKey=k;mn.draw(shiftMode,lightOn);}
+        const sAng=0.76*Math.PI,eAng=2.24*Math.PI;
+        const rpmT=THREE.MathUtils.clamp(rpm/11000,0,1);
+        const spdT=THREE.MathUtils.clamp(kmh/320,0,1);
+        const oilT=THREE.MathUtils.clamp(0.28+(rpm/11000)*0.55,0,1);
+        mn.rpm.rotation.z=-(sAng+rpmT*(eAng-sAng)-Math.PI/2);
+        mn.spd.rotation.z=-(sAng+spdT*(eAng-sAng)-Math.PI/2);
+        mn.oil.rotation.z=-(-Math.PI/2+oilT*Math.PI);
+        mn.tmp.rotation.z=-(-0.18*Math.PI);
+        mn.fuel.rotation.z=-(-0.28*Math.PI);
+      }
     }
   }else{
     tachoWrap.style.display='none';
