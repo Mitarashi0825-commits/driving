@@ -867,19 +867,19 @@ const _dbgRear=new Array();
   body.add(bLtL,bLtR);window._brakeLights=[bLtL,bLtR];
   const plateLampGrp=new THREE.Group();plateLampGrp.visible=true;body.add(plateLampGrp);
   window._plateLampGrp=plateLampGrp;
-  const pLedMat=new THREE.MeshBasicMaterial({color:0xf8fcff,toneMapped:false});
-  const pGlowMat=new THREE.MeshBasicMaterial({map:revTex,color:0xeef7ff,transparent:true,opacity:0.75,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
+  const pLedMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+  const pGlowMat=new THREE.MeshBasicMaterial({map:revTex,color:0xeef7ff,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
   [-0.046,0.046].forEach(ox=>{
-    const led=new THREE.Mesh(new THREE.BoxGeometry(0.018,0.005,0.008),pLedMat);
+    const led=new THREE.Mesh(new THREE.BoxGeometry(0.020,0.006,0.008),pLedMat);
     led.position.set(cd.w*ox,cd.h*0.440,cd.minZ+0.072);
-    const sp=new THREE.Mesh(new THREE.PlaneGeometry(0.085,0.045),pGlowMat);
+    const sp=new THREE.Mesh(new THREE.PlaneGeometry(0.095,0.052),pGlowMat);
     sp.position.set(cd.w*ox,cd.h*0.432,cd.minZ+0.068);
     sp.rotation.y=Math.PI;
     plateLampGrp.add(led,sp);
   });
   const pPlateGlow=new THREE.Mesh(
-    new THREE.PlaneGeometry(cd.w*0.175,cd.h*0.088),
-    new THREE.MeshBasicMaterial({map:revTex,color:0xf4f9ff,transparent:true,opacity:0.45,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})
+    new THREE.PlaneGeometry(cd.w*0.180,cd.h*0.092),
+    new THREE.MeshBasicMaterial({map:revTex,color:0xf4f9ff,transparent:true,opacity:0.65,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})
   );
   pPlateGlow.position.set(0,cd.h*0.395,cd.minZ+0.066);
   pPlateGlow.rotation.y=Math.PI;
