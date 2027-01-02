@@ -1114,13 +1114,17 @@ const clk=new THREE.Clock();
   turnLBtn.classList.toggle('on',(turnMode===1||turnMode===3)&&turnBlinkOn);
   turnRBtn.classList.toggle('on',(turnMode===2||turnMode===3)&&turnBlinkOn);
   hazBtn.classList.toggle('on',turnMode===3&&turnBlinkOn);
-  const tPowL=(turnBlinkOn&&(turnMode===1||turnMode===3))?2.8:0.0;
-  const tPowR=(turnBlinkOn&&(turnMode===2||turnMode===3))?2.8:0.0;
-    if(window._turnLights){
-    const lInt=(tPowL>0)?3.6:0.0,rInt=(tPowR>0)?3.6:0.0;
+  const tPowL=(turnBlinkOn&&(turnMode===1||turnMode===3))?2.0:0.0;
+  const tPowR=(turnBlinkOn&&(turnMode===2||turnMode===3))?2.0:0.0;
+  if(window._turnLights){
+    const lInt=(tPowL>0)?1.2:0.0,rInt=(tPowR>0)?1.2:0.0;
     window._turnLights.L.forEach(l=>l.intensity=lInt);
     window._turnLights.R.forEach(l=>l.intensity=rInt);
   }
+  bLt.position.set(0,0.65,cd.minZ-0.15);
+  bLt.distance=5.5;
+  bLt.decay=1.8;
+  bLt.intensity=(inp.b>0.05)?(1.8*inp.b):lightOn?0.35:0.0;
   if(window._rearMats)window._rearMats.forEach(mt=>{if(mt.userData.uTail){mt.userData.uTail.uTurnL.value=tPowL;mt.userData.uTail.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{if(mt.userData.uHead){mt.userData.uHead.uTurnL.value=tPowL;mt.userData.uHead.uTurnR.value=tPowR;}});
   if(window._headMats)window._headMats.forEach(mt=>{
