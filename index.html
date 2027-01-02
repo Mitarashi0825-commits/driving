@@ -735,13 +735,18 @@ new GLTFLoader(mgr).load('./scene.gltf',g=>{
 const _dbgRear=new Array();
   m.traverse(o=>{
     if(o.isMesh&&o.material){
+    if(o.isMesh&&o.material){
       const nmGlass=(o.name+' '+(o.material.name||'')).toLowerCase();
-      if(/glass|window|windshield|windscreen/.test(nmGlass)){
+      if(/glass|window|windshield|windscreen|visor/.test(nmGlass)&&!/light|lamp|head|tail|turn|blink|mirror/.test(nmGlass)){
         const gmats=Array.isArray(o.material)?o.material:[o.material];
         window._winMats=(window._winMats||[]);
         gmats.forEach(gm=>{
           gm.transparent=true;
-          gm.userData.origOp=(gm.opacity!==undefined&&gm.opacity<1)?gm.opacity:0.45;
+          gm.opacity=0.14;
+          gm.roughness=0.05;
+          gm.metalness=0.1;
+          gm.depthWrite=false;
+          gm.userData.origOp=0.14;
           window._winMats.push(gm);
         });
       }
@@ -897,6 +902,12 @@ const _dbgRear=new Array();
   const tLightRR=new THREE.PointLight(0xff7b00,0,5.5,1.8);tLightRR.position.set(-cd.w*0.52,0.55,cd.minZ+0.1);
   body.add(tLightFL,tLightRL,tLightFR,tLightRR);
   window._turnLights={L:[tLightFL,tLightRL],R:[tLightFR,tLightRR]};
+    const cabinLt=new THREE.PointLight(0xfff5e8,1.6,2.8,1.4);
+  cabinLt.position.set(0,cd.h*0.86,0.05);
+  const dashLt=new THREE.PointLight(0xeef6ff,1.1,2.2,1.5);
+  dashLt.position.set(-cd.w*0.12,cd.h*0.76,0.12);
+  body.add(cabinLt,dashLt);
+  window._cabinLights=[cabinLt,dashLt];
   // 2枚目実車再現：繊細な光の筋＋ヘッドライト表面への密着配置
   headFlareGrp.clear();
   const starTex=mkTex(128,128,(g,w,h)=>{
@@ -1337,7 +1348,12 @@ const clk=new THREE.Clock();
     camera.position.copy(p);
     camera.lookAt(p.x+Math.sin(lookAng)*28,p.y-0.8-lookPit*18,p.z+Math.cos(lookAng)*28);
   }
-  if(window._winMats)window._winMats.forEach(gm=>{gm.opacity=(vm===2)?0.08:gm.userData.origOp;});
+  if(window._winMats)window._winMats.forEach(gm=>{gm.opacity=(vm===2)?0.03:(gm.userData.origOp||0.14);});
+  if(window._cabinLights){
+    const cPow=(vm===2)?(isNight?0.55:2.2):(isNight?0.35:0.9);
+    window._cabinLights[0].intensity=cPow;
+    window._cabinLights[1].intensity=cPow*0.75;
+  }
   spd.textContent=Math.abs(Math.round(v*3.6))+' km/h';
   const tachoWrap=document.getElementById('tachoWrap'),tachoSvg=document.getElementById('tachoSvg');
   if(!tachoSvg.dataset.init){
